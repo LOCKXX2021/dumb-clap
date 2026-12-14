@@ -27,6 +27,10 @@ dialog b { color: var(--lemon); }
 input { width: 100%; accent-color: var(--lemon); cursor: pointer; }
 #paused, .finish { display: grid; justify-items: center; gap: 1.6rem; }
 #panel:has(#paused:not([hidden])) { width: min(92vw,23em); }
+#panel:has(#guide:not([hidden])) { width: min(93vw,41em); padding: 1.15em 1.55em 1.3em; }
+#panel:has(#guide:not([hidden])) header { margin-bottom: .65em; }
+#guide p { margin: .6em 0; }
+#guide .muted { margin: .25em 0; }
 .secondary { border: .2rem solid #a2cbff52; border-radius: 1.4rem; height: 6.4rem; width: 100%; background: #142747; }
 dialog :is(.primary,.secondary) { font-size: 1.12em; height: 3.2em; }
 dialog .primary { margin-top: .65em; }
@@ -45,7 +49,7 @@ dialog .primary { margin-top: .65em; }
 #notice { position: absolute; z-index: 1; padding: 1.2rem 2rem; border-radius: 1rem; background: var(--ink); left: 50%; top: 2%; transform: translateX(-50%); }
 @media (max-aspect-ratio: 143/100) {
   .backdrop { background-size: 146vh 100%; }
-  h1 { width: 42%; top: calc(35% - 32rem); }
+  h1 { width: 34%; top: 11%; }
   .home-actions { top: 48%; width: 40rem; }
   #controls { bottom: 5%; }
   #feedback { bottom: calc(8% + 10rem); }
@@ -60,20 +64,33 @@ dialog .primary { margin-top: .65em; }
   .place b { font-size: 3.5rem; }
   .nav-button { height: 8rem; min-width: 8rem; font-size: 2.65rem; }
   .nav-button svg { width: 4.1rem; height: 4.1rem; }
-  h1 { width: min(73%,40vh); top: 9%; }
-  .home-actions { top: auto; bottom: 14%; width: 52rem; gap: 1.9rem; }
+  h1 { width: min(55%,28vh); top: 8%; }
+  .home-actions { top: auto; bottom: 9%; width: 66rem; gap: 2.6rem; }
+  #roster { top: 52%; padding: 0 2%; }
+  .pick { width: 49%; padding: 1.75rem; }
+  .pick-title { gap: 1rem; }
+  .pick-title span { font-size: 2.3rem; }
+  .pick-title button { font-size: 2.75rem; gap: .6rem; padding: 1rem; }
+  .pick-title h2 { font-size: 3.8rem; }
+  .trait { font-size: min(3.3rem,2.1vh); line-height: 1.45; }
+  .trait .skill-art { display: none; }
   .modes { padding: .6rem; }
   .modes button { font-size: 3rem; padding: 1.4rem 0; }
   .primary strong { font-size: 4.7rem; }
   #start { height: 11rem; }
   .hint { display: none; }
   #controls { bottom: 3%; }
-  .skill { border-radius: 2rem; padding-right: .5rem; width: 22rem; gap: 1rem; height: 12rem; }
-  .skill-art { width: 9rem; }
+  .skill { border-radius: 2rem; padding-right: .5rem; width: 17.7rem; gap: .85rem; height: 12rem; }
+  .skill .skill-art { width: 7.1rem; }
+  .skill[data-move="4"] .cost { font-size: 2.18rem; }
   .skill-name { font-size: 3.15rem; }
   .skill kbd, .cost { font-size: 2.65rem; }
   .m1 + .skill-name .cost { font-size: 2.3rem; }
-  .energy i { width: 2.2rem; }
+  .energy i { display: none; }
+  .energy { padding-right: .5rem; height: 5.3rem; }
+  .red .energy { padding-left: .5rem; }
+  .ability { font-size: 2.38rem; padding: 0; }
+  .ability.risk { font-size: 1.95rem; }
   #timing { top: 14%; }
   .steps { transform: scale(1.2); }
   #round { font-size: 3.6rem; margin-bottom: .55rem; }
@@ -81,17 +98,33 @@ dialog .primary { margin-top: .65em; }
   #feedback { bottom: calc(6% + 13rem); font-size: 3.1rem; }
   .duo-playing #feedback { bottom: calc(6% + 23rem); }
   .duo-playing #controls { flex-direction: column; gap: 2rem; }
-  .duo-playing .skill { width: 20.4rem; height: 10rem; }
+  .duo-playing .skill { width: 17.2rem; height: 10rem; }
+  .duo-playing .skill .cost { font-size: 2.2rem; }
   .duo-playing .skill-art { width: 7.4rem; }
   .duo-playing .skill-name { font-size: 2.95rem; }
   .duo-playing .skill kbd { font-size: 2.4rem; }
-  #calls { top: 32%; font-size: 3.3rem; }
-  #outcome { top: 39%; }
+  #calls { top: 20%; font-size: 2.9rem; }
+  #calls > div:first-child { top: 22vh; }
+  #outcome { top: 33%; }
   .finish { width: 66rem; font-size: 4rem; gap: 3rem; }
   .finish :is(.primary,.secondary) { font-size: 4.2rem; height: 11rem; }
   #recap > div, #score { font-size: 4rem; }
   #recap small { font-size: 3.1rem; }
   #recap .skill-art { width: 8rem; }
+}
+@media (max-aspect-ratio: 1/1) and (min-aspect-ratio: 7/10) {
+  .home-actions { display: flex; width: 83%; bottom: 6%; }
+  .trait { font-size: 2.65rem; }
+  #roster { top: 52%; }
+  .duo-playing #feedback { bottom: calc(4% + 23rem); }
+  #match { font-size: 2.25rem; }
+  #calls { top: 18%; font-size: 2.3rem; }
+  #calls > div:first-child { top: 19vh; }
+  .duo-playing #feedback { font-size: 2.5rem; }
+  #timing { top: 12.5%; }
+  .steps { transform: scale(.91); }
+  #round { font-size: 2.75rem; margin-bottom: 0; }
+  .ability.risk { font-size: 1.8rem; }
 }
 [data-motion="reduced"] * { animation: none !important; transition: none !important; }
 @media (max-height: 420px) and (orientation: landscape) {

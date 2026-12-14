@@ -1,15 +1,15 @@
-// Each pose has its own painted keyframe. Coordinates are measured in the source
-// atlas: [left, top, right, bottom, horizontal anchor, baseline at the feet].
-const POSES = [
-  [
-    [0,0,512,512,255,498], [512,0,1024,512,744,498], [1024,0,1536,512,1242,498],
-    [0,512,511,1024,230,1005], [512,512,900,1024,684,1004], [916,512,1536,1024,1204,998]
-  ],
-  [
-    [0,0,512,512,266,500], [512,0,1024,512,770,498], [1024,0,1536,512,1272,498],
-    [0,512,512,1024,269,1001], [520,512,1000,1024,780,1001], [964,512,1536,1024,1296,998]
-  ]
-];
+// Each atlas has separate idle, clap/charge, guard and attack illustrations.
+// Rectangles include an anchor and a ground line [left, top, right, bottom, pivot, base].
+const FRAMES = {
+  queen: [[0,0,636,619,309,611],[642,0,1254,619,930,611],
+          [0,620,568,1254,290,1239],[575,620,1254,1254,946,1239]],
+  'queen-back': [[0,0,594,615,298,604],[599,0,1254,615,901,604],
+                 [0,616,531,1254,294,1240],[537,616,1254,1254,871,1192]],
+  bear: [[0,0,640,619,310,602],[645,0,1254,619,942,602],
+         [0,621,595,1254,312,1221],[596,621,1254,1254,978,1221]],
+  'bear-back': [[0,0,614,622,294,599],[617,0,1254,622,905,599],
+                [0,624,548,1254,284,1213],[550,624,1254,1254,875,1230]]
+};
 const TEAMS = ['#08dfff', '#ff572c'];
 const TAU = 2 * Math.PI;
 const clamp01 = value => Math.max(0, Math.min(1, value));
@@ -20,18 +20,20 @@ class Arena {
   constructor(canvas) {
     this.canvas = canvas;
     this.c = canvas.getContext('2d');
-    this.atlases = ['assets/blue.png','assets/red.png'].map(path => {
+    const load = src => {
       const image = new Image();
-      image.src = path;
+      image.src = src;
       return image;
-    });
-    const map = new Image();
-    map.src = 'assets/arena.png';
-    this.ready = Promise.all([...this.atlases, map, document.getElementById('logo')].map(i => i.decode()));
-    this.confetti = Array.from({length: 63}, (_, i) => ({
-      x: Math.random(), y: Math.random(), speed: .038 + .07 * Math.random(),
-      spin: Math.random() * TAU, scale: .6 + Math.random() * .9,
-      color: ['#f64348','#ffc31e','#fff7ca','#00ddff','#235fff'][i%5]
+    };
+    this.sheets = {
+      queen: load('assets/queen.png'), bear: load('assets/bear.png'),
+      'queen-back': load('assets/queen-back.png'), 'bear-back': load('assets/bear-back.png')
+    };
+    this.ready = Promise.all([...Object.values(this.sheets),load('assets/citadel.png'),
+      load('assets/glyphs.png'),document.getElementById('logo')].map(i=>i.decode()));
+    this.embers = Array.from({length: 55}, (_,i) => ({
+      x: Math.random(), y: Math.random(), speed: .022 + Math.random() * .045,
+      phase: i * 2.4, r: .65 + Math.random()*1.8
     }));
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -46,8 +48,6 @@ class Arena {
     this.c.setTransform(this.scale,0,0,this.scale,0,0);
     this.c.imageSmoothingQuality = 'medium';
     this.tall = w <= h;
-    this.side = this.tall ? .195 : .235;
-    this.canvas.parentElement.style.setProperty('--side', this.side * 100 + '%');
   }
 
   ellipse(x, y, rx, ry, color, line = 0) {
@@ -76,58 +76,60 @@ class Arena {
   }
   wind(time) {
     const c = this.c;
-    const unit = Math.min(this.h, this.w) / 800;
-    for (const flake of this.confetti) {
-      const y = (flake.y + time * flake.speed) % 1;
-      const x = ((flake.x + .023 * time) % 1) * this.w + Math.sin(flake.spin + y * 9) * 36 * unit;
-      const rot = time * (flake.speed * 38) + flake.spin;
-      c.save();
-      c.globalAlpha = .84 * clamp01((1 - y) * 5);
-      c.translate(x, y * this.h * .91 - 9);
-      c.rotate(rot);
-      c.fillStyle = flake.color;
-      c.fillRect(0,0,9 * unit * flake.scale,4 * unit * Math.cos(rot * 1.8));
-      c.restore();
+    const unit = Math.min(this.h,this.w)/780;
+    c.save();
+    for (const {x,y,speed,phase,r} of this.embers) {
+      const u = (y + time*speed)%1;
+      const px = x*this.w + 30*unit*Math.sin(phase + time*.8);
+      const py = (1-u)*this.h;
+      c.globalAlpha = .8*Math.sin(Math.PI*u)*(.73+.27*Math.cos(phase+time*3));
+      this.ellipse(px,py,r*unit,r*unit,'#ffdb86');
     }
-  }
-  shadow(x,y,size,side,lift) {
-    const c = this.c;
-    c.save();
-    c.translate(x, y);
-    c.scale(size, size);
-    c.globalAlpha = clamp01(.94 - 2 * lift / size);
-    const g = c.createRadialGradient(0,0,.01,0,0,.52);
-    g.addColorStop(0, '#061033d9');
-    g.addColorStop(.68, '#05133c66');
-    g.addColorStop(1, '#06133400');
-    c.save();
-    c.scale(1,.15);
-    this.ellipse(0,0,.52,.52,g);
-    c.restore();
-    this.ellipse(0,0,.434,.061,TEAMS[side] + '35');
-    this.ellipse(0,0,.434,.061,TEAMS[side] + 'b9',.004);
-    this.ellipse(0,0,.451,.065,'#ffffff94',.002);
     c.restore();
   }
-  person(side, pose, x, y, size) {
+
+  shadow(actor,time) {
     const c = this.c;
-    const [left,top,right,bottom,pivot,base] = POSES[side][pose];
-    const s = size / (side ? 496 : 490);
+    const {x,ground,size,side,queen} = actor;
+    const color = TEAMS[side];
     c.save();
-    c.translate(x, y);
-    c.scale(s, s);
-    c.translate(-pivot,-base);
-    // The red guard's boot and the punching hand share a few atlas columns.
-    if (side && pose >= 4) {
-      const cut = pose === 4 ? 967 : 1002;
+    c.translate(x,ground);
+    c.scale(size,size*.20);
+    const r = queen ? .43 : .535;
+    const g = c.createRadialGradient(0,0,0,0,0,r*1.08);
+    g.addColorStop(0,'#030818dd');
+    g.addColorStop(.69,'#08092083');
+    g.addColorStop(1,'#09082100');
+    this.ellipse(0,0,r*1.08,r*1.08,g);
+    this.ellipse(0,0,r,r,color+'21');
+    this.ellipse(0,0,r,r,color+'b6',.006);
+    this.ellipse(0,0,r*.95,r*.95,'#ffde9b94',.004);
+    c.lineWidth=.013;
+    for (let j=0;j<8;j++) {
+      const a=time*.32+j*TAU/8;
       c.beginPath();
-      c.rect(left,top,(pose === 4 ? cut : right) - left,310);
-      c.rect(pose === 4 ? left : cut,top + 310,right - (pose === 4 ? left : cut),202);
-      c.clip();
+      c.arc(0,0,r*1.035,a,a+.38);
+      c.strokeStyle=j%2?'#ffe7a7cc':color;
+      c.stroke();
     }
-    c.drawImage(this.atlases[side], left,top,right-left,bottom-top, left,top,right-left,bottom-top);
     c.restore();
   }
+
+  person(actor) {
+    const {side,hero,pose,x,y,size,home,dead} = actor;
+    const sheet = hero + (!home && !side ? '-back' : '');
+    const [left,top,right,bottom,pivot,base] = FRAMES[sheet][pose];
+    const s = size / 604;
+    const c = this.c;
+    c.save();
+    c.translate(x,y);
+    c.scale(home && !side ? -s : s,s);
+    if (dead) c.globalAlpha = 1 - dead*.82;
+    c.drawImage(this.sheets[sheet],left,top,right-left,bottom-top,
+      left-pivot,top-base,right-left,bottom-top);
+    c.restore();
+  }
+
   // Short, deterministic ballistic sparks, so a pause never advances an effect.
   sparks(x,y,r,progress,color,count) {
     const c = this.c;
@@ -235,124 +237,183 @@ class Arena {
     c.restore();
   }
 
-  draw(state, time, p) {
-    const {w,h,c,tall} = this;
-    if (!w || !h) return;
-    const home = state.page === 'home';
-    const end = state.page === 'end';
+  // Project the two stations onto different depths of the same stage. Positions
+  // used for the shadows, impacts and trajectories all come from these anchors.
+  station(side, hero, home) {
+    const {w,h,tall} = this;
+    const queen = hero === 'queen';
+    const dir = side ? -1 : 1;
+    let offset, ground, size;
+    if (home) {
+      offset = tall ? .242 : .195;
+      ground = tall ? .498 : .683;
+      size = tall ? Math.min(.405*w,.233*h) : Math.min(.302*w,.535*h);
+    } else {
+      offset = tall ? .258 : .245;
+      ground = tall ? (side ? .468 : .746) : (side ? .563 : .778);
+      size = tall ? Math.min(w*(side ? .352:.482),h*(side ? .216:.294)) :
+        Math.min(w*(side ? .253:.332),h*(side ? .336:.463));
+    }
+    if (queen) size *= .91;
+    return {side,hero,queen,home,dir,x:w*(side?1-offset:offset),ground:h*ground,size};
+  }
+
+  animateActor(a,state,p,time,t) {
+    const {queen,home,size,side,dir} = a;
     const reduced = state.prefs.motion === 'reduced';
-    const action = !home && state.beat === 2;
-    const res = action ? state.result : null;
-    const living = !home && !end;
-    const hitTime = .39;
-    const t = (p - hitTime) / (1 - hitTime);
-    const size = tall ? Math.min(.415*w,.38*h) : Math.min(h * (home ? .604 : .505), w * (home ? .34 : .32));
-    const edge = w * (home ? (tall ? .183 : .194) : this.side);
-    const base = h * (tall ? (home ? .638 : .68) : (home ? .787 : .774));
-    const dist = Math.max(0, (w*.5 - edge) - size*.63);
-    const lunge = Math.min(dist*.35, size*.28);
-    const impact = action && (res.hit >= 0 || res.kind === 'clash' || res.kind === 'block');
-    const heavy = action && res.used.includes(3);
-    const shake = !reduced && impact && t >= 0 ? Math.pow(1-t,5) * size * (heavy ? .034 : .02) : 0;
+    const result = home ? null : state.result;
+    const move = result ? result.used[side] : -1;
+    const clap = !home && !result && p<.29;
+    a.move = move;
+    a.pose = result && p < .90 ? [1,2,3,3,3][move] : clap ? 1 : 0;
+    // An arcing leap follows the same diagonal as the line between the bases.
+    const dash = move >= 2 ? easeOut(p/.31)*(1-easeOut((p-.65)/.35)) : 0;
+    const recoil = result?.hit===side && t>0 ? Math.sin(Math.PI*clamp01(t/.91)) : 0;
+    const travel = ((queen ? .12:.27)*dash-.11*recoil) * size * (reduced ? .15:1);
+    a.x+=dir*travel;
+    a.ground-=dir*travel*.25;
+    const lift = queen ? .117 + (reduced ? 0 : .022*Math.sin(time*3.4+side)) : 0;
+    const leap = !reduced && move>=2 ? .06*Math.sin(Math.PI*clamp01(p/.32)) : 0;
+    a.dead = result?.winner===1-side ? easeOut((t-.15)/.85) : 0;
+    a.y = a.ground-size*(lift*(1-a.dead) + leap + .055*recoil);
+    if (recoil && result.kind !== 'poison') a.pose = 0;
+    a.aim = [a.x+dir*size*.12, a.y-size*.495];
+    a.color = queen ? '#ce48ff' : '#ff7926';
+  }
+
+  aura(a,state,t,p) {
+    const {side,move,pose,x,y,size,dir,queen,color} = a;
+    const reduced = state.prefs.motion === 'reduced';
+    if (pose===1) {
+      const cx = x+size*(side ? (queen ? -.10 : -.09) : (queen ? .224 : .216));
+      const cy = y-size*(side ? .51 : (queen ? .596 : .630));
+      const charging=move===0;
+      const f=charging ? p : p/.29;
+      this.glow(cx,cy,size*(charging ? .235:.14),color,charging ? .74:.5);
+      if (!reduced) {
+        this.sparks(cx,cy,size*(charging ? .425:.22),charging?1-f:f,charging?color:'#ffe591',charging?15:10);
+      }
+    } else if (pose===2) {
+      this.shield(x+dir*.27*size,y-size*.46,.476*size,clamp01(7*p)*clamp01(6*(.93-p)));
+    }
+    if (state.result?.kind==='poison' && side===state.result.hit && t>0) {
+      this.glow(x,y-.48*size,.65*size,'#9727ff',.52);
+      if (!reduced) this.sparks(x,y-.5*size,.7*size,t,'#c776ff',38);
+    }
+  }
+
+  sting(x,y,r,progress) {
+    const c=this.c;
+    this.glow(x,y,r*2.15,'#d25cff',.75);
+    c.save();
+    c.translate(x,y);
+    c.scale(r,r);
+    const tail=c.createLinearGradient(-4.2,0,1,0);
+    tail.addColorStop(0,'#8b18ff00');
+    tail.addColorStop(.62,'#b645ff');
+    tail.addColorStop(1,'#fff8fc');
+    c.fillStyle=tail;
+    for (const sign of [-1,1]) {
+      c.beginPath();
+      c.moveTo(-4.8,sign*.86);
+      c.quadraticCurveTo(-1.6,sign*(1-progress),.62,0);
+      c.lineTo(-1.4,-sign*.52);
+      c.fill();
+    }
+    c.fillStyle='#603482';
+    c.strokeStyle='#ffdb62';
+    c.lineWidth=.09;
+    c.beginPath();
+    c.moveTo(1.45,0);c.lineTo(-.88,-.47);c.lineTo(-.58,0);c.lineTo(-.88,.47);c.closePath();
+    c.fill();c.stroke();
+    c.fillStyle='#fff5ba';
+    c.beginPath();c.moveTo(1.42,0);c.lineTo(-.88,-.47);c.lineTo(-.58,0);c.fill();
+    c.restore();
+  }
+
+  exchange(actors,result,p,t,reduced) {
+    const c=this.c;
+    const [a,b]=actors;
+    const mid=[(a.aim[0]+b.aim[0])/2,(a.aim[1]+b.aim[1])/2];
+    const guard = result.kind==='block'||result.kind==='poison';
+    const target = result.leader===-1 ? null : actors[1-result.leader];
+    const goal = !target ? mid : guard ?
+      [target.x+target.dir*target.size*.50, target.aim[1]] : target.aim;
+    const phase = clamp01((p-.092)/(.39-.092));
+    for (const actor of actors) {
+      const {move,side,dir,x,y,size,queen,color} = actor;
+      if (move<2 || p<.092 || t>=0) continue;
+      const both = actors[1-side].move>=2;
+      const wins = result.leader===side;
+      if (both && !wins && target && phase>=.5) continue;
+      const launch = [x+dir*size*(queen ? .31:.39), y-size*(queen ? .28:.47)];
+      const end = both && (!wins || phase<.5) ? mid : goal;
+      const begin = both && wins && phase>=.5 ? mid : launch;
+      const travel = !both || !target ? phase : wins && phase>=.5 ? phase*2-1 : phase*2;
+      const sx=mix(begin[0],end[0],travel), sy=mix(begin[1],end[1],travel);
+      const r=(move===3 ? .131:.091)*mix(size,actors[1-side].size,phase);
+      c.save();
+      c.translate(sx,sy);
+      c.rotate(Math.atan2(end[1]-begin[1],end[0]-begin[0]));
+      if (move===4) this.sting(0,0,r,phase);
+      else this.shot(0,0,r,move===3?'#ff3861':color,1,phase);
+      c.restore();
+    }
+    if (t<0 || t>=1) return;
+    const [gx,gy]=goal;
+    const size=target ? target.size : (a.size+b.size)*.5;
+    const color=guard?'#6aedff':result.used.includes(3)?'#ff4768':result.used.includes(4)?'#dc73ff':'#ffa229';
+    if (!reduced) {
+      const force=1-easeOut(t/.9);
+      this.glow(gx,gy,size*.69,color,force);
+      this.ellipse(gx,gy,size*(.10+.42*t),size*(.10+.42*t),'rgba(255,255,255,'+force+')',size*.013);
+      this.sparks(gx,gy,size*.69,t,color,36);
+      if (result.kind==='poison') {
+        const victim=actors[result.hit];
+        const f=easeOut(t/.51);
+        this.glow(mix(gx,victim.aim[0],f),mix(gy,victim.aim[1],f),size*.19,'#d157ff',1-.63*t);
+      }
+    }
+    if (result.hit===-1) return;
+    const actor=actors[result.hit];
+    const lethal=result.kind==='poison';
+    const labelSize=Math.min(this.h*.075, this.w*.064);
+    c.font = 'italic 1000 '+Math.round(labelSize)+'px "Segoe UI",sans-serif';
+    c.textAlign='center';
+    c.lineJoin='round';
+    c.lineWidth=.16*labelSize;
+    c.strokeStyle='#160f2f';
+    c.fillStyle=lethal?'#efa3ff':'#fff194';
+    const tx=actor.x+actor.dir*actor.size*.43;
+    const ty=actor.y-actor.size*(.58+.20*easeOut(t));
+    c.strokeText(lethal?'K.O.':'−1',tx,ty);
+    c.fillText(lethal?'K.O.':'−1',tx,ty);
+  }
+
+  draw(state,time,p) {
+    const {w,h,c} = this;
+    if (!w || !h) return;
+    const home=state.page==='home';
+    const reduced=state.prefs.motion==='reduced';
+    const result=home?null:state.result;
+    const impact=result && result.used.some(m=>m>=2);
+    const t=(p-.39)/.61;
+    const shake=!reduced && impact && t>=0 ? Math.pow(1-t,5)*h*.009 : 0;
     c.clearRect(0,0,w,h);
     c.save();
-    if (!reduced) this.wind(time);
     if (shake) c.translate(Math.sin(t*83)*shake,Math.cos(t*77)*shake*.68);
-
-    const active = [];
-    for (let i=0; i<2; i++) {
-      const dir = i ? -1 : 1;
-      const start = i ? w - edge : edge;
-      let pose = 0, x = start, lift = 0;
-      let clap = -1;
-      const move = res ? res.used[i] : -1;
-      if (home && !reduced) {
-        // Brief warm-up beats show the signature gesture, with both feet planted.
-        const f = time % 8.4;
-        if (f > 4 && f < 5.38) clap = ((f-4) % .69) / .69;
-      } else if (living && !action) {
-        clap = p;
-      }
-      if (clap >= 0 && clap < .32) pose = 1;
-      if (action) {
-        const advance = easeOut(p/.26) * (1 - easeOut((p-.73)/.27));
-        if (p < .88 || end) pose = [3,4,5,5][move];
-        if (move >= 2) {
-          x += dir * lunge * advance;
-          lift = reduced ? 0 : .028 * size * Math.sin(Math.PI * clamp01(p/.26));
-        }
-        if (i === res.hit && t >= 0) {
-          pose = t < .78 || res.winner >= 0 ? 2 : 0;
-          const recoil = Math.sin(Math.PI * clamp01((t-.08)/.8));
-          x = start - dir * recoil * size * (reduced ? .02 : .112);
-          lift = reduced ? 0 : Math.sin(Math.PI * clamp01((t-.08)/.60)) * size*.078;
-        }
-      }
-      active.push({dir, start, pose, x, y: base-lift, move, clap});
-      this.shadow(x,base,size,i,lift);
-    }
-    active.forEach((actor,i) => {
-      const {dir,x,y,pose,clap} = actor;
-      const color = TEAMS[i];
-      this.person(i,pose,x,y,size);
-      if (clap >= 0 && clap < .46 && !reduced) {
-        const ax = x + dir * size*.16;
-        const ay = y - size*.76;
-        this.glow(ax,ay,.16*size,color,(1-clap/.46)*.75);
-        this.sparks(ax,ay,size*.26,clap/.46,'#ffe461',10);
-      }
-      if (pose === 3) {
-        const ax = x + (i ? -.01 : .04)*size;
-        const ay = y - size*.45;
-        const r = size * (.077 + .05*Math.sin(Math.PI*p));
-        this.glow(ax,ay,r*1.55,color);
-        if (!reduced) {
-          for (let j=0; j<16; j++) {
-            const f = (p + j/16) % 1;
-            const d = (1-f)*size*.39;
-            this.ellipse(ax + d*Math.cos(j*2.4+f),ay + d*Math.sin(j*2.4+f),.008*size,.008*size,color);
-          }
-        }
-      }
-      if (pose === 4) this.shield(x+dir*.22*size,y-.52*size,.415*size,clamp01(7*p)*clamp01(6*(.9-p)));
+    const actors=state.players.map((player,i)=>{
+      const a=this.station(i,player.hero,home);
+      this.animateActor(a,state,p,time,t);
+      return a;
     });
-    if (impact) {
-      const defender = res.kind === 'clash' ? -1 : res.used[0] > res.used[1] ? 1 : 0;
-      const goal = defender === -1 ? w/2 : active[defender].start + active[defender].dir * size * (res.kind === 'block' ? .395 : .12);
-      const y = base - size*.653;
-      for (const {x,dir,move} of active) {
-        if (move < 2 || p < .112 || t >= 0) continue;
-        const side = dir > 0 ? 0 : 1;
-        const f = clamp01((p - .112) / (hitTime - .112));
-        const from = x + dir * size*.546;
-        if (defender === side && f > .5) continue;
-        const target = defender === side ? w/2 : goal;
-        const travel = defender === side ? 2*f : f;
-        const sx = mix(from,target,travel);
-        this.shot(sx,y,(move === 3 ? .126 : .088) * size,move === 3 ? '#b03eff' : TEAMS[side],dir,f);
-      }
-      if (t >= 0 && t < 1) {
-        const hue = res.kind === 'block' ? '#4ee5ff' : heavy ? '#ce79ff' : '#ffae2a';
-        if (!reduced) {
-          const force = 1-easeOut(t/.82);
-          this.glow(goal,y,size*(heavy ? .72 : .52),hue,force);
-          this.ellipse(goal,y,size*(.12+.37*t),size*(.12+.37*t),'rgba(255,255,255,'+force+')',size*.015);
-          this.sparks(goal,y,size*.65,t,hue,34);
-        }
-        if (res.hit !== -1) {
-          const tx = active[res.hit].start + active[res.hit].dir * .26*size;
-          c.font = 'italic 1000 '+Math.round(size*.158)+'px "Segoe UI",sans-serif';
-          c.textAlign = 'center';
-          c.lineJoin = 'round';
-          c.lineWidth = .027 * size;
-          c.strokeStyle = '#121834';
-          c.fillStyle = '#fff26b';
-          const ty = base - size * (.735 + .19 * easeOut(t));
-          c.strokeText('−1',tx,ty);
-          c.fillText('−1',tx,ty);
-        }
-      }
+    for(const actor of actors) this.shadow(actor,reduced?0:time);
+    for(const actor of [actors[1],actors[0]]) {
+      this.person(actor);
+      if (!home) this.aura(actor,state,t,p);
     }
+    if (impact) this.exchange(actors,result,p,t,reduced);
+    if (!reduced) this.wind(time);
     c.restore();
   }
 }

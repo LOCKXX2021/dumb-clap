@@ -73,21 +73,29 @@ class AudioKit {
     this.burst(1200, 600, .32, .36, .051);
     this.tone(356 * pitch, 162, .102, .24, 0, 'triangle');
   }
-  launch() {
+  launch(sting) {
+    if (sting) {
+      this.tone(870,194,.25,.17,0,'triangle');
+      this.tone(932,210,.26,.15,.018,'triangle');
+      this.burst(6300,1050,.24,.38,.03);
+    }
     this.tone(172, 56, .22, .42);
     this.burst(440, 3400, .21, .53, 0, .08);
   }
   impact(kind) {
-    if (kind === 'block' || kind === 'clash') {
+    if (kind === 'poison') {
+      this.burst(3500,220,.64,.86);
+      [622,554,466,293].forEach((pitch,i)=> this.tone(pitch,pitch*.54,.43,.24,.062*i,'triangle'));
+    } else if (kind === 'block' || kind === 'clash') {
       this.burst(4600, 1000, .32, .9);
       this.tone(1060, 910, .31, .28);
       this.tone(1662, 1700, .47, .15);
-    } else if (kind === 'break' || kind === 'hit') {
+    } else if (kind === 'break' || kind === 'hit' || kind === 'advantage') {
       this.tone(150, 41, .43, .87);
       this.tone(285, 76, .19, .36, .006, 'triangle');
       this.burst(1110, 145, .35, 1.6);
       this.burst(4000, 790, .18, .9);
-      if (kind === 'break') {
+      if (kind === 'break' || kind === 'advantage') {
         this.burst(4100, 580, .51, .95, .065);
         this.tone(90, 50, .41, .58, .08);
       }

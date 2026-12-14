@@ -4,9 +4,9 @@
   const all = selector => Array.from(document.querySelectorAll(selector));
   const icon = id => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
   const art = i => '<div class="skill-art m' + i + '"></div>';
-  const bind = ['ASDF', 'HJKL'];
+  const bind = ['ASDFQ', 'HJKLU'];
   const prefs = {
-    pace: 850, cue: 'clap', mute: false, volume: 65, mode: 'solo',
+    pace: 850, cue: 'clap', mute: false, volume: 65, mode: 'solo', blue: 'queen', red: 'bear',
     motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full'
   };
   const key = 'dumb-clap-settings-v1';
@@ -15,14 +15,15 @@
     if (saved) {
       for (const [k, values] of Object.entries({
         pace: [1100,850,600], cue: ['clap','bell','none'], motion: ['full','reduced'],
-        mode: ['local','solo'], mute: [true,false]
+        mode: ['local','solo'], mute: [true,false], blue: Object.keys(Duel.heroes), red: Object.keys(Duel.heroes)
       })) if (values.includes(saved[k])) prefs[k] = saved[k];
       if (Number.isFinite(saved.volume)) prefs.volume = Math.max(0,Math.min(100,saved.volume));
     }
   } catch { /* Preferences are optional for file:// and private browsing. */ }
 
+  const newPlayers = () => Duel.start([prefs.blue, prefs.red]);
   const state = {
-    page: 'home', prefs, players: Duel.start(), round: 0, beat: 0,
+    page: 'home', prefs, players: newPlayers(), round: 0, beat: 0,
     chosen: [null,null], queued: [null,null], result: null, past: []
   };
   const arena = new Arena($('#arena'));
@@ -76,13 +77,41 @@
     sound.click();
   }
 
+  const sideLabel = i => i ? (local() ? 'P2' : 'CPU') : 'P1';
+
+  function roster() {
+    state.players = newPlayers();
+    $('#roster').innerHTML = state.players.map((p,i) => {
+      const hero = Duel.heroes[p.hero];
+      return '<section class="pick ' + (i ? 'red' : 'blue') + '" aria-label="' +
+        (i ? (local() ? '红方' : '电脑') : '蓝方') + '英雄">' +
+        '<div class="pick-title"><span>' + sideLabel(i) + '</span><h2>' + hero.name + '</h2>' +
+        '<button data-pick="' + i + '" aria-label="切换' + (i ? '对手' : '己方') + '英雄">' +
+        icon('swap') + '换英雄</button></div>' +
+        '<div class="trait">' + art(hero.icon) + '<p><strong>' +
+        hero.trait + '</strong>' + hero.description + '</p></div></section>';
+    }).join('');
+  }
+  $('#roster').addEventListener('click', e => {
+    const button = e.target.closest('[data-pick]');
+    if (!button) return;
+    const side = Number(button.dataset.pick) ? 'red' : 'blue';
+    const ids = Object.keys(Duel.heroes);
+    prefs[side] = ids[(ids.indexOf(prefs[side])+1) % ids.length];
+    sound.unlock();
+    sound.click();
+    applyPrefs();
+    roster();
+    if (!e.detail) $('[data-pick="' + button.dataset.pick + '"]').focus();
+  });
+
   function makeHud() {
     $('#hud').innerHTML = ['blue','red'].map((side, i) =>
-      '<div class="player ' + side + '"><div class="portrait"><div></div></div>' +
-      '<div class="vitals"><div class="who"><span>' + (i ? (local() ? 'P2' : 'CPU') : 'P1') + '</span>' +
-      (i ? (local() ? '红方' : '电脑') : (local() ? '蓝方' : '你')) +
+      '<div class="player ' + side + ' ' + state.players[i].hero + '"><div class="portrait"><div></div></div>' +
+      '<div class="vitals"><div class="who"><span>' + sideLabel(i) + '</span>' +
+      Duel.heroes[state.players[i].hero].name +
       '</div><div class="health">' + '<b></b>'.repeat(Duel.LIFE) + '</div>' +
-      '<div class="energy">' + icon('bolt') + '<b></b><i></i><i></i><i></i></div></div></div>').join('');
+      '<div class="energy">' + icon('bolt') + '<b></b><i></i><i></i><i></i><span class="ability"></span></div></div></div>').join('');
   }
   function updateHud() {
     all('.player').forEach((el, i) => {
@@ -92,6 +121,10 @@
       el.querySelector('.energy b').textContent = p.energy;
       el.querySelector('.energy').setAttribute('aria-label','能量 ' + p.energy);
       el.querySelectorAll('.energy i').forEach((seg, j) => seg.classList.toggle('filled',j < p.energy));
+      const badge = el.querySelector('.ability');
+      badge.classList.toggle('risk', Duel.atRisk(p));
+      badge.textContent = p.hero === 'bear' ? '强攻 · 同级胜' :
+        p.blocked === Duel.STINGS ? '中毒身亡' : Duel.atRisk(p) ? '蜂刺 ×1 · 再挡反噬' : '蜂刺 ×' + p.stings;
     });
   }
 
@@ -100,7 +133,8 @@
     game.classList.toggle('duo-playing', dual);
     $('#controls').innerHTML = (dual ? [0,1] : [0]).map(side => {
       const skills = Duel.moves.map((move, i) => {
-        const cost = move.cost === 0 ? '无消耗' : icon('bolt') + (move.cost < 0 ? '+1' : '−' + move.cost);
+        if (move.id === 'sting' && state.players[side].hero !== 'queen') return '';
+        const cost = i === 4 ? '剩 2 次' : move.cost === 0 ? '无消耗' : icon('bolt') + (move.cost < 0 ? '+1' : '−' + move.cost);
         const hotkey = bind[side][i];
         const title = move.name + ' (' + hotkey + ') ' + move.text;
         return '<button class="skill" data-side="' + side + '" data-move="' + i +
@@ -118,23 +152,36 @@
     clearTimeout(messageTimer);
     if (!isPlaying()) return;
     const revealing = state.beat === 2;
-    const players = revealing ? state.result.next : state.players;
+    const players = state.players;
     const choices = revealing ? state.queued : state.chosen;
     all('.skill').forEach(el => {
       const side = Number(el.dataset.side), action = Number(el.dataset.move);
       el.classList.toggle('locked',!Duel.canUse(players[side], action));
       el.classList.toggle('selected',!local() && action === choices[side]);
+      if (action === 4) {
+        const queen = players[side];
+        const remaining = queen.stings ? '剩 ' + queen.stings + ' 次' : '已用完';
+        el.querySelector('.cost').textContent = remaining;
+        el.classList.toggle('risk', Duel.atRisk(queen));
+        el.setAttribute('aria-label','蜂刺 ' + remaining + (Duel.atRisk(queen) ? '，再被挡将中毒身亡' : ''));
+        el.disabled = !queen.stings;
+      }
     });
     if (state.result?.winner >= 0) return status('');
+    const danger = Duel.atRisk(players[0]);
     if (local()) {
       if (!revealing) calls.forEach((el,i) => {
         el.innerHTML = '<span>' + (choices[i] === null ? '选招中' : '已选好 ✓') + '</span>';
       });
-      status(revealing ? '可以预选下一招' : '出招前可改选　·　未选自动蓄能');
+      const riskySide = players.findIndex(Duel.atRisk);
+      status(riskySide >= 0 ? '<em>' + (riskySide === 0 ? '蓝方' : '红方') +
+        '蜂刺再被防住将中毒身亡</em>' : revealing ? '可以预选下一招' : '出招前可改选　·　未选自动蓄能');
     } else if (choices[0] !== null) {
-      status((revealing ? '下轮' : '已选') + '　<em>' + Duel.moves[choices[0]].name + '</em>' + (revealing ? '' : '　·　出招前可改选'));
+      status((revealing ? '下轮' : '已选') + '　<em>' + Duel.moves[choices[0]].name + '</em>' +
+        (danger && choices[0] === 4 ? '　·　再被挡会中毒身亡' : revealing ? '' : '　·　出招前可改选'));
     } else {
-      status(revealing ? '可以预选下一招' : '按键或点击选招　·　未选自动蓄能');
+      status(danger ? '<em>最后一枚蜂刺　·　再被挡会中毒身亡</em>' :
+        revealing ? '可以预选下一招' : '按键或点击选招　·　未选自动蓄能');
     }
   }
   function choose(side,i) {
@@ -142,8 +189,16 @@
     sync(performance.now());
     if (!isPlaying() || state.result?.winner >= 0) return;
     const after = state.beat === 2;
-    const players = after ? state.result.next : state.players;
+    const players = state.players;
     if (!Duel.canUse(players[side],i)) {
+      if (i === 4) {
+        if (players[side].hero === 'queen' && !local()) {
+          status('蜂刺已用完');
+          clearTimeout(messageTimer);
+          messageTimer = setTimeout(reflectChoice,650);
+        }
+        return;
+      }
       if (!local()) {
         const el = all('.skill')[i];
         el.classList.remove('error');
@@ -186,12 +241,17 @@
       return;
     }
     const result = state.result = Duel.resolve(state.players, state.chosen);
+    // Both bars show the spent resources at reveal. Damage and venom wait for impact.
+    state.players = result.next.map((p,i) => ({
+      ...p, life: state.players[i].life, blocked: state.players[i].blocked
+    }));
+    updateHud();
     state.past.push(result.used[0]);
     if (state.past.length > 4) state.past.shift();
     calls.forEach((el,i) => {
       el.innerHTML = '<span>' + Duel.moves[result.used[i]].name + '</span>';
     });
-    sound.launch();
+    sound.launch(result.used.includes(4));
     reflectChoice();
   }
 
@@ -200,13 +260,17 @@
     const result = state.result;
     state.players = result.next;
     updateHud();
+    reflectChoice();
     sound.impact(result.kind);
     const outcome = {
       charge:'双双蓄能', wait:'蓄能 +1', guard:'双方防御',
-      clash:'抵消！', block:'挡住了！', hit:'命中！', break:'重击！'
+      clash:'抵消！', block:'挡住了！', hit:'命中！', break:'重击！',
+      poison:'蜂毒反噬！', advantage:'强攻压制！'
     };
+    if (result.kind === 'block' && result.used.includes(4)) outcome.block = '蜂刺被挡！';
+    if (result.kind === 'hit' && result.used[result.leader] === 4) outcome.hit = '蜂刺命中！';
     if (result.kind === 'break' && result.used[result.hit] === 1) outcome.break = '破防！';
-    $('#outcome').innerHTML = '<b>' + outcome[result.kind] + '</b>';
+    $('#outcome').innerHTML = '<b class="' + result.kind + '">' + outcome[result.kind] + '</b>';
   }
   function sync(now) {
     if (panel.open) return;
@@ -247,7 +311,7 @@
     $('#match').hidden = name === 'home';
     $('#end').hidden = name !== 'end';
     $('#pauseButton').hidden = name !== 'playing';
-    $('#controls').hidden = name === 'end';
+    $('#controls').hidden = name !== 'playing';
     nextPaint = 0;
     clearTimeout(messageTimer);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -256,7 +320,7 @@
     if (!ready) return;
     sound.unlock();
     setPage('playing');
-    Object.assign(state,{players: Duel.start(), past: [], round: 0, queued:[null,null], result:null});
+    Object.assign(state,{players: newPlayers(), past: [], round: 0, queued:[null,null], result:null});
     elapsed = 0;
     lastTime = performance.now();
     makeHud();
@@ -272,13 +336,16 @@
     $('#winLabel').textContent = local() ? 'KNOCKOUT' : won ? 'VICTORY' : 'DEFEAT';
     $('#winner').textContent = local() ? (winner === 0 ? '蓝方获胜' : '红方获胜') : (won ? '你赢了！' : '惜败！');
     $('#score').textContent = '第 ' + state.round + ' 回合　·　剩余生命　' + state.players[0].life + '  :  ' + state.players[1].life;
-    $('#recap').innerHTML = '<small>最后一招</small><div>' + art(used[0]) + Duel.moves[used[0]].name +
+    const reason = state.result.kind === 'poison' ? '两次蜂刺都被防住，蜂王中毒身亡' :
+      state.result.kind === 'advantage' ? '熊战士强攻，同级对撞获胜' : '最后一招';
+    $('#recap').innerHTML = '<small>' + reason + '</small><div>' + art(used[0]) + Duel.moves[used[0]].name +
       '<b>VS</b>' + Duel.moves[used[1]].name + art(used[1]) + '</div>';
   }
   function goHome() {
     if (panel.open) panel.close();
     setPage('home');
-    buildBar();
+    game.classList.remove('duo-playing');
+    roster();
     elapsed = 0;
     animationTime = 0;
     lastTime = performance.now();
@@ -302,13 +369,15 @@
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
 
-  $('#explain').innerHTML = Duel.moves.map((m,i) => '<div>'+art(i)+'<strong>'+m.name+'</strong>'+m.text+'</div>').join('');
+  $('#explain').innerHTML = [...Duel.moves,{name:'强攻',text:Duel.heroes.bear.description}]
+    .map((m,i) => '<div>'+art(i)+'<strong>'+m.name+'</strong><span>'+m.text+'</span></div>').join('');
   $('#start').onclick = $('#again').onclick = start;
   all('[data-home]').forEach(b => b.onclick = goHome);
   all('[data-mode]').forEach(btn => btn.onclick = () => {
     sound.unlock();
     prefs.mode = btn.dataset.mode;
     applyPrefs();
+    roster();
     sound.click();
     btn.blur();
   });

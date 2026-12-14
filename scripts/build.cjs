@@ -4,11 +4,6 @@ const path = require('node:path');
 const root = path.resolve(__dirname,'..');
 const read = file => fs.readFileSync(path.join(root,file),'utf8');
 const images = {};
-for (const file of fs.readdirSync(path.join(root,'assets'))) {
-  if (!file.endsWith('.png')) continue;
-  const name = file.slice(0,-4);
-  images[name] = fs.readFileSync(path.join(root,'assets',file)).toString('base64');
-}
 const scripts = [];
 const html = read('index.html')
   .replace(/<link rel="stylesheet" href="([^"]+)">/g, (_,file) => {
@@ -20,6 +15,12 @@ const html = read('index.html')
     return '';
   })
   .replace(/(src|href)="assets\/([a-z-]+)\.png"/g, 'data-$1="$2"');
+// Keep unused artwork from earlier releases out of the portable game.
+const references = [html,...scripts].join('\n');
+for (const match of references.matchAll(/(?:--art-|artUrls\["|data-(?:src|href)=")([a-z-]+)/g)) {
+  const name = match[1];
+  if (!images[name]) images[name] = fs.readFileSync(path.join(root,'assets',name+'.png')).toString('base64');
+}
 const boot = `
 (() => {
   const artUrls = {};
