@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { LIFE, moves, start, resolve, canUse, cpu, atRisk } = require('../src/duel.js');
+const { LIFE, heroes, moves, start, resolve, canUse, costFor, cpu, atRisk } = require('../src/duel.js');
+const ids = Object.keys(heroes);
 
 function battle(blue,red,energy=0) {
   return start([blue,red]).map(p=>({...p,energy}));
@@ -31,7 +32,7 @@ test('the queen alone gets two free attacks; normal attacks spend no stings', ()
 });
 
 test('both actual blocks kill only the casting queen, even at full health', () => {
-  for (const other of ['bear','queen']) {
+  for (const other of ids) {
     for (const side of [0,1]) {
       const pair = side ? [other,'queen'] : ['queen',other];
       const choices = side ? [1,4] : [4,1];
@@ -57,9 +58,9 @@ test('both actual blocks kill only the casting queen, even at full health', () =
 });
 
 test('a clash, a hit or a stronger enemy does not count as a block in either order', () => {
-  for (const opponent of ['queen','bear']) {
+  for (const opponent of ids) {
     for (const opposing of [0,2,3,4]) {
-      if (opposing===4 && opponent==='bear') continue;
+      if (opposing===4 && opponent!=='queen') continue;
       for (const sequence of [[1,opposing],[opposing,1]]) {
         let state = battle('queen',opponent,5);
         for (const move of sequence) state = resolve(state,[4,move]).next;
@@ -87,7 +88,7 @@ test('bear wins equal attacks, not defense or a lower-powered strike', () => {
   assert.equal(resolve(players,[1,1]).hit,-1);
   assert.equal(resolve(players,[0,0]).hit,-1);
   assert.equal(resolve(players,[1,2]).kind,'block');
-  for(const hero of ['queen','bear']) {
+  for(const hero of ids) {
     const mirror = battle(hero,hero,3);
     for(const id of [2,3]) assert.equal(resolve(mirror,[id,id]).kind,'clash');
   }
@@ -97,9 +98,50 @@ test('bear wins equal attacks, not defense or a lower-powered strike', () => {
   assert.equal(resolve(low,[2,4]).winner,0);
 });
 
-test('all 81 legal pairings across four matchups are symmetric', () => {
+test('mantis can break with two charges, even separated by a guard', () => {
+  for (const other of ['queen','bear']) {
+    let players = start(['mantis',other]);
+    assert.deepEqual(players.map(p=>costFor(p,3)),[2,3]);
+    assert.equal(canUse(players[0],4),false);
+    players = resolve(players,[0,0]).next;
+    assert.equal(canUse(players[0],3),false);
+    players = resolve(players,[1,1]).next;
+    players = resolve(players,[0,0]).next;
+    assert.deepEqual(players.map(p=>canUse(p,3)),[true,false]);
+    const r = resolve(players,[3,1]);
+    assert.equal(r.kind,'break');
+    assert.deepEqual(r.next.map(p=>[p.life,p.energy]),[[3,0],[2,2]]);
+    assert.equal(canUse(r.next[0],3),false);
+  }
+});
+
+test('mantis spends two on every break without changing damage, priority or bear advantage', () => {
+  const first = resolve(battle('mantis','queen',5),[3,4]);
+  assert.equal(first.hit,1);
+  const second = resolve(first.next,[3,3]);
+  assert.equal(second.kind,'clash');
+  assert.deepEqual(second.next.map(p=>[p.life,p.energy]),[[3,1],[2,2]]);
+  const equal = resolve(battle('bear','mantis',3),[3,3]);
+  assert.equal(equal.kind,'advantage');
+  assert.deepEqual(equal.next.map(p=>[p.life,p.energy]),[[3,0],[2,1]]);
+  assert.equal(resolve(battle('bear','mantis',2),[2,3]).hit,0);
+  assert.equal(resolve(battle('mantis','bear',2),[2,1]).next[0].energy,1);
+});
+
+test('CPU mantis unlocks break at two energy, other heroes still need three', () => {
+  for (const hero of ids) {
+    for (const energy of [0,1,2,3]) {
+      const players = battle('bear',hero,energy);
+      const choices = Array.from({length:100},(_,i)=>cpu(players,[],()=>i/100));
+      assert.equal(choices.includes(3),energy >= (hero==='mantis' ? 2 : 3));
+      assert.ok(choices.every(i=>canUse(players[1],i)));
+    }
+  }
+});
+
+test('all 169 legal pairings across nine matchups are symmetric', () => {
   let count=0;
-  for(const a of ['queen','bear']) for(const b of ['queen','bear']) {
+  for(const a of ids) for(const b of ids) {
     const players = battle(a,b,4);
     for(let i=0;i<5;i++) for(let j=0;j<5;j++) {
       if (!canUse(players[0],i) || !canUse(players[1],j)) continue;
@@ -112,7 +154,7 @@ test('all 81 legal pairings across four matchups are symmetric', () => {
       assert.equal(r.winner,reverse.winner<0 ? -1 : 1-reverse.winner);
     }
   }
-  assert.equal(count,81);
+  assert.equal(count,169);
 });
 
 test('CPU has access to stings but cannot borrow the other hero’s moves', () => {

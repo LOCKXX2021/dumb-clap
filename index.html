@@ -28,7 +28,6 @@
   <symbol id="bot" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M12 7V3M10 3h4M8 12v3m8-3v3M1 12v3M23 12v3"/></symbol>
   <symbol id="pair" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M1 20v-1a7 7 0 0114 0v1M15 5a3.5 3.5 0 010 7m3 2q5 1 5 6"/></symbol>
   <symbol id="map" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 23S3.5 14.3 3.5 9.5a8.5 8.5 0 1117 0C20.5 14.3 12 23 12 23Zm0-10a3.5 3.5 0 100-7 3.5 3.5 0 000 7Z"/></symbol>
-  <symbol id="swap" viewBox="0 0 24 24"><path d="M2 8h19l-5-5M22 16H3l5 5" stroke-width="2.6"/></symbol>
 </svg>
 <main id="game" data-screen="home">
   <div class="backdrop" aria-hidden="true"></div>
@@ -86,11 +85,11 @@
   <dialog id="panel" aria-labelledby="panelTitle">
     <header><h2 id="panelTitle"></h2><button id="closePanel" class="nav-button" aria-label="关闭"><svg><use href="#cross"/></svg></button></header>
     <div id="guide" hidden>
-      <p>双方各有 <b>3 点生命</b>。每轮前两拍选招，第三拍同时出招。先把对手的生命打到 0 就赢。</p>
+      <p>双方各有 <b>3 点生命</b>。前两拍选招，第三拍同时出招。对手生命归零就赢。</p>
       <div id="explain"></div>
-      <p>同级攻击通常抵消，熊战士例外。出招后照常扣除能量或次数。只有防御挡下蜂刺才算格挡。</p>
+      <p>同级攻击通常互相抵消，照扣能量或次数。只有用防御挡下蜂刺才算格挡。</p>
       <p class="keys">蓝方 <b>A S D F</b>　红方 <b>H J K L</b>　蜂刺 <b>Q / U</b>　暂停 <b>Esc</b></p>
-      <p class="muted">可以点击选招。没选自动蓄能，能量不足时保留上次有效选择。双人共用键盘，第三拍才亮招。</p>
+      <p class="muted">也可点击选招。没选自动蓄能，能量不足时保留上次有效选择。双人共用键盘。</p>
     </div>
     <div id="settings" hidden>
       <div class="setting">

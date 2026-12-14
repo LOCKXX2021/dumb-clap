@@ -1,14 +1,16 @@
 # dumb clap
 
-**[在线试玩](https://xiangruim0925-gif.github.io/dumb-clap/)** · [下载单文件版](https://github.com/xiangruim0925-gif/dumb-clap/raw/refs/heads/main/dumb%20clap.html) · [观看 22 秒英雄对战](https://xiangruim0925-gif.github.io/dumb-clap/docs/heroes.mp4)
+**[在线试玩](https://xiangruim0925-gif.github.io/dumb-clap/)** · [下载单文件版](https://github.com/xiangruim0925-gif/dumb-clap/raw/refs/heads/main/dumb%20clap.html) · [螳螂对熊战士 · 30 秒](https://xiangruim0925-gif.github.io/dumb-clap/docs/mantis.mp4) · [蜂王对熊战士 · 22 秒](https://xiangruim0925-gif.github.io/dumb-clap/docs/heroes.mp4)
 
 把小时候拍两下手再出招的游戏搬到了电脑上。前两拍选招，第三拍同时亮招。可以和电脑对战，也可以两个人共用一台电脑。暂不支持远程联机。
 
-![蜂王向熊战士发射蜂刺](docs/duel.png)
+![螳螂战士向熊战士的护盾挥出双镰](docs/mantis-duel.png)
 
 ## 选择英雄
 
-主菜单左右两边都有「换英雄」按钮。可以换自己的英雄，也可以指定电脑的英雄。开局每人 3 点生命，能量为 0。
+点击主菜单左侧头像选自己的英雄，右侧头像选电脑或第二位玩家的英雄。双方可以选同一个英雄。开局每人 3 点生命，能量为 0。
+
+**螳螂战士**靠「双镰」把每次破防的消耗降到 2 点。蓄能两次就能出招，中间可以穿插防御。攒到 4 点就能连打两次破防。双镰和其他英雄的破防同级，遇到熊战士同时破防，熊战士获胜。
 
 **蜂王**每局额外获得两次蜂刺，开局就能用。每次消耗一枚蜂刺，不扣能量。蜂刺与普通攻击同级。如果两次蜂刺都被对方用防御挡住，蜂王会中毒身亡。中间穿插其他招式不重置格挡记录。蜂刺与攻击对消、输给强攻或被破防压制都不算被挡。
 
@@ -23,23 +25,23 @@
 | A | H | 蓄能 | 能量加 1，可无限积攒。被击中也能蓄能。 |
 | S | J | 防御 | 挡住普攻和蜂刺，可连续使用。 |
 | D | K | 攻击 | 消耗 1 点能量，命中扣 1 点生命。 |
-| F | L | 破防 | 消耗 3 点能量，压过防御、攻击和蜂刺，命中扣 1 点生命。 |
+| F | L | 破防 | 螳螂消耗 2 点能量，其他英雄消耗 3 点。击穿防御，压过普攻和蜂刺，命中扣 1 点生命。 |
 | Q | U | 蜂刺 | 仅蜂王可用，每局两次，威力与普攻相同。 |
 
-同级攻击通常会互相抵消，能量和蜂刺次数照扣。血条下的数字是能量总数，三小格亮满表示可以破防。电脑会在第一拍前根据公开状态和历史招式做出选择。
+同级攻击通常会互相抵消，能量和蜂刺次数照扣。血条下的数字是能量总数，格子亮满表示可以破防。螳螂有两格，其他英雄有三格，亮满后仍能继续蓄能。电脑会在第一拍前根据公开状态和历史招式做出选择。
 
 按 Esc 或空格暂停，按 M 切换声音。齿轮菜单可以切换拍手、钟声或仅画面，也可以调速度、音量和画面晃动。想离线玩，下载 `dumb clap.html` 后用 Chrome 或 Edge 打开即可。
 
-![选人画面](docs/heroes.png)
+![选人画面](docs/roster.png)
 
 ## 继续修改
 
-- [src/duel.js](src/duel.js) 管理两位英雄、技能、胜负判定和电脑策略。
+- [src/duel.js](src/duel.js) 管理三位英雄、技能、胜负判定和电脑策略。
 - [src/game.js](src/game.js) 管理选人、节拍、输入、暂停和结算。
-- [src/arena.js](src/arena.js) 绘制正背面动作、粒子、护盾、蜂刺和反噬。
+- [src/arena.js](src/arena.js) 绘制正背面动作、粒子、护盾、双镰、蜂刺和反噬。
 - [src/audio.js](src/audio.js) 合成拍手、钟声与战斗音效。
 - [src/style.css](src/style.css) 和 [src/panels.css](src/panels.css) 控制界面与不同屏幕的布局。
-- [美术素材与提示词](docs/heroes.md) 记录场地、角色和技能图标的制作方式。
+- [螳螂战士美术与提示词](docs/mantis.md) 和[蜂王、熊战士与场地](docs/heroes.md) 记录角色与技能图标的制作方式。
 
 修改源文件后直接打开 [index.html](index.html) 检查效果。运行 `node scripts/build.cjs` 重建单文件版。打包用到 Node.js，玩游戏无需安装。
 

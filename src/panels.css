@@ -13,8 +13,8 @@ dialog .nav-button { font-size: 1em; width: 2.1em; height: 2.1em; }
 dialog svg { min-width: 1.22em; min-height: 1.22em; }
 dialog p { font-weight: 500; line-height: 1.65; margin: .9em 0; }
 dialog b { color: var(--lemon); }
-#explain { display: grid; gap: .45em; }
-#explain > div { display: flex; gap: .75em; align-items: center; padding: .45em .7em; border-radius: .8em; background: #ffffff0d; font-size: .94em; line-height: 1.55; font-weight: 500; }
+#explain { display: grid; gap: .36em; }
+#explain > div { display: flex; gap: .75em; align-items: center; padding: .32em .7em; border-radius: .8em; background: #ffffff0d; font-size: .94em; line-height: 1.48; font-weight: 500; }
 #explain .skill-art { width: 2.9em; }
 #explain strong { flex: none; font-size: 1.13em; font-weight: 900; }
 #guide .keys { margin-bottom: 0; }
@@ -27,7 +27,7 @@ dialog b { color: var(--lemon); }
 input { width: 100%; accent-color: var(--lemon); cursor: pointer; }
 #paused, .finish { display: grid; justify-items: center; gap: 1.6rem; }
 #panel:has(#paused:not([hidden])) { width: min(92vw,23em); }
-#panel:has(#guide:not([hidden])) { width: min(93vw,41em); padding: 1.15em 1.55em 1.3em; }
+#panel:has(#guide:not([hidden])) { width: min(93vw,44em); padding: 1.15em 1.55em 1.3em; }
 #panel:has(#guide:not([hidden])) header { margin-bottom: .65em; }
 #guide p { margin: .6em 0; }
 #guide .muted { margin: .25em 0; }
@@ -68,10 +68,11 @@ dialog .primary { margin-top: .65em; }
   .home-actions { top: auto; bottom: 9%; width: 66rem; gap: 2.6rem; }
   #roster { top: 52%; padding: 0 2%; }
   .pick { width: 49%; padding: 1.75rem; }
-  .pick-title { gap: 1rem; }
+  .pick-title { gap: 1rem; flex-wrap: wrap; }
   .pick-title span { font-size: 2.3rem; }
-  .pick-title button { font-size: 2.75rem; gap: .6rem; padding: 1rem; }
   .pick-title h2 { font-size: 3.8rem; }
+  .portraits { order: 1; width: 100%; gap: 1.6rem; }
+  .hero-face { width: min(11rem,5.8vh); border-radius: 2rem; border-width: .5rem; }
   .trait { font-size: min(3.3rem,2.1vh); line-height: 1.45; }
   .trait .skill-art { display: none; }
   .modes { padding: .6rem; }
@@ -115,6 +116,9 @@ dialog .primary { margin-top: .65em; }
 @media (max-aspect-ratio: 1/1) and (min-aspect-ratio: 7/10) {
   .home-actions { display: flex; width: 83%; bottom: 6%; }
   .trait { font-size: 2.65rem; }
+  .portraits { width: auto; gap: .75rem; }
+  .hero-face { width: 5.8rem; border-radius: 1.25rem; border-width: .25rem; }
+  .pick-title h2 { font-size: 3.25rem; }
   #roster { top: 52%; }
   .duo-playing #feedback { bottom: calc(4% + 23rem); }
   #match { font-size: 2.25rem; }

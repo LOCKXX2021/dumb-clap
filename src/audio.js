@@ -73,7 +73,13 @@ class AudioKit {
     this.burst(1200, 600, .32, .36, .051);
     this.tone(356 * pitch, 162, .102, .24, 0, 'triangle');
   }
-  launch(sting) {
+  launch(sting, twinSlash) {
+    if (twinSlash) {
+      for (const delay of [.018,.105]) {
+        this.burst(7800,720,.16,.84,delay,.026);
+        this.tone(1520,360,.15,.11,delay,'triangle');
+      }
+    }
     if (sting) {
       this.tone(870,194,.25,.17,0,'triangle');
       this.tone(932,210,.26,.15,.018,'triangle');

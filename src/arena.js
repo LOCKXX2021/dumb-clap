@@ -8,7 +8,17 @@ const FRAMES = {
   bear: [[0,0,640,619,310,602],[645,0,1254,619,942,602],
          [0,621,595,1254,312,1221],[596,621,1254,1254,978,1221]],
   'bear-back': [[0,0,614,622,294,599],[617,0,1254,622,905,599],
-                [0,624,548,1254,284,1213],[550,624,1254,1254,875,1230]]
+                [0,624,548,1254,284,1213],[550,624,1254,1254,875,1230]],
+  mantis: [[0,0,610,625,290,585],[620,0,1254,625,933,585],
+           [0,626,564,1254,283,1182],[565,626,1254,1254,942,1194]],
+  'mantis-back': [[0,0,600,625,295,566],[610,0,1254,625,905,566],
+                  [0,626,555,1254,266,1157],[564,626,1254,1254,856,1163]]
+};
+// Charge orb centers relative to the foot anchor, in units of actor size.
+const ORBS = {
+  queen:  {color:'#ce48ff', back:[.224,.596], front:[-.10,.51]},
+  bear:   {color:'#ff7926', back:[.216,.630], front:[-.09,.51]},
+  mantis: {color:'#8fff39', back:[.250,.586], front:[-.177,.586]}
 };
 const TEAMS = ['#08dfff', '#ff572c'];
 const TAU = 2 * Math.PI;
@@ -27,7 +37,8 @@ class Arena {
     };
     this.sheets = {
       queen: load('assets/queen.png'), bear: load('assets/bear.png'),
-      'queen-back': load('assets/queen-back.png'), 'bear-back': load('assets/bear-back.png')
+      'queen-back': load('assets/queen-back.png'), 'bear-back': load('assets/bear-back.png'),
+      mantis: load('assets/mantis.png'), 'mantis-back': load('assets/mantis-back.png')
     };
     this.ready = Promise.all([...Object.values(this.sheets),load('assets/citadel.png'),
       load('assets/glyphs.png'),document.getElementById('logo')].map(i=>i.decode()));
@@ -278,15 +289,15 @@ class Arena {
     a.y = a.ground-size*(lift*(1-a.dead) + leap + .055*recoil);
     if (recoil && result.kind !== 'poison') a.pose = 0;
     a.aim = [a.x+dir*size*.12, a.y-size*.495];
-    a.color = queen ? '#ce48ff' : '#ff7926';
+    a.color = ORBS[a.hero].color;
   }
 
   aura(a,state,t,p) {
-    const {side,move,pose,x,y,size,dir,queen,color} = a;
+    const {side,move,pose,x,y,size,dir,color} = a;
     const reduced = state.prefs.motion === 'reduced';
     if (pose===1) {
-      const cx = x+size*(side ? (queen ? -.10 : -.09) : (queen ? .224 : .216));
-      const cy = y-size*(side ? .51 : (queen ? .596 : .630));
+      const [dx,dy] = ORBS[a.hero][side ? 'front' : 'back'];
+      const cx = x+size*dx, cy = y-size*dy;
       const charging=move===0;
       const f=charging ? p : p/.29;
       this.glow(cx,cy,size*(charging ? .235:.14),color,charging ? .74:.5);
@@ -331,6 +342,47 @@ class Arena {
     c.restore();
   }
 
+  // Twin crescents close into a cross as they reach the shield.
+  twinSlash(x,y,r,progress,trail) {
+    const c=this.c;
+    this.glow(x,y,r*1.65,'#84ff1d',.85);
+    c.save();
+    c.translate(x,y);
+    c.scale(r,r);
+    const jade=c.createLinearGradient(-3,0,.65,0);
+    jade.addColorStop(0,'#00df8e00');
+    jade.addColorStop(.68,'#83ff20b0');
+    jade.addColorStop(1,'#f8ffb2');
+    for (const sign of [-1,1]) {
+      c.save();
+      c.scale(1,sign);
+      if (trail) {
+        c.fillStyle=jade;
+        c.beginPath();
+        c.moveTo(-4.6,-1.75);
+        c.quadraticCurveTo(-2.3,-.32,.52,.18);
+        c.lineTo(-.16,-.67);
+        c.lineTo(-3.2,-1.98);
+        c.fill();
+      }
+      c.rotate(-.41-.47*progress);
+      c.fillStyle=jade;
+      c.beginPath();
+      c.moveTo(-1,-2.38);
+      c.quadraticCurveTo(1.64,0,-.66,2.38);
+      c.quadraticCurveTo(.65,0,-1,-2.38);
+      c.fill();
+      c.fillStyle='#ffffdc';
+      c.beginPath();
+      c.moveTo(-.78,-2.16);
+      c.quadraticCurveTo(1.45,0,-.52,2.17);
+      c.quadraticCurveTo(1.15,0,-.78,-2.16);
+      c.fill();
+      c.restore();
+    }
+    c.restore();
+  }
+
   exchange(actors,result,p,t,reduced) {
     const c=this.c;
     const [a,b]=actors;
@@ -356,18 +408,26 @@ class Arena {
       c.translate(sx,sy);
       c.rotate(Math.atan2(end[1]-begin[1],end[0]-begin[0]));
       if (move===4) this.sting(0,0,r,phase);
+      else if (move===3 && actor.hero==='mantis') this.twinSlash(0,0,r,phase,!reduced);
       else this.shot(0,0,r,move===3?'#ff3861':color,1,phase);
       c.restore();
     }
     if (t<0 || t>=1) return;
     const [gx,gy]=goal;
     const size=target ? target.size : (a.size+b.size)*.5;
-    const color=guard?'#6aedff':result.used.includes(3)?'#ff4768':result.used.includes(4)?'#dc73ff':'#ffa229';
+    const slashed=result.kind==='break' && actors[result.leader].hero==='mantis';
+    const color=guard?'#6aedff':slashed?'#a6ff41':result.used.includes(3)?'#ff4768':result.used.includes(4)?'#dc73ff':'#ffa229';
     if (!reduced) {
       const force=1-easeOut(t/.9);
       this.glow(gx,gy,size*.69,color,force);
       this.ellipse(gx,gy,size*(.10+.42*t),size*(.10+.42*t),'rgba(255,255,255,'+force+')',size*.013);
       this.sparks(gx,gy,size*.69,t,color,36);
+      if (slashed) {
+        c.save();
+        c.globalAlpha=clamp01(1.25-t*2);
+        this.twinSlash(gx,gy,size*(.17+.16*easeOut(t)),1,false);
+        c.restore();
+      }
       if (result.kind==='poison') {
         const victim=actors[result.hit];
         const f=easeOut(t/.51);

@@ -4,6 +4,7 @@
   const all = selector => Array.from(document.querySelectorAll(selector));
   const icon = id => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
   const art = i => '<div class="skill-art m' + i + '"></div>';
+  const moveArt = (player,i) => art(i === 3 && player.hero === 'mantis' ? Duel.heroes.mantis.icon : i);
   const bind = ['ASDFQ', 'HJKLU'];
   const prefs = {
     pace: 850, cue: 'clap', mute: false, volume: 65, mode: 'solo', blue: 'queen', red: 'bear',
@@ -83,11 +84,16 @@
     state.players = newPlayers();
     $('#roster').innerHTML = state.players.map((p,i) => {
       const hero = Duel.heroes[p.hero];
+      const who = i ? (local() ? '红方' : '电脑') : '蓝方';
+      const options = Object.entries(Duel.heroes).map(([id,h]) =>
+        '<button class="hero-face ' + id + '" data-pick="' + i + '" data-hero="' + id +
+        '" aria-pressed="' + (id === p.hero) + '" aria-label="' + who + '选择' + h.name +
+        '" title="' + h.name + ' · ' + h.trait + '"></button>'
+      ).join('');
       return '<section class="pick ' + (i ? 'red' : 'blue') + '" aria-label="' +
-        (i ? (local() ? '红方' : '电脑') : '蓝方') + '英雄">' +
+        who + '英雄">' +
         '<div class="pick-title"><span>' + sideLabel(i) + '</span><h2>' + hero.name + '</h2>' +
-        '<button data-pick="' + i + '" aria-label="切换' + (i ? '对手' : '己方') + '英雄">' +
-        icon('swap') + '换英雄</button></div>' +
+        '<div class="portraits" role="group" aria-label="选择' + who + '英雄">' + options + '</div></div>' +
         '<div class="trait">' + art(hero.icon) + '<p><strong>' +
         hero.trait + '</strong>' + hero.description + '</p></div></section>';
     }).join('');
@@ -96,13 +102,12 @@
     const button = e.target.closest('[data-pick]');
     if (!button) return;
     const side = Number(button.dataset.pick) ? 'red' : 'blue';
-    const ids = Object.keys(Duel.heroes);
-    prefs[side] = ids[(ids.indexOf(prefs[side])+1) % ids.length];
+    prefs[side] = button.dataset.hero;
     sound.unlock();
     sound.click();
     applyPrefs();
     roster();
-    if (!e.detail) $('[data-pick="' + button.dataset.pick + '"]').focus();
+    if (!e.detail) $('[data-pick="' + button.dataset.pick + '"][aria-pressed="true"]').focus();
   });
 
   function makeHud() {
@@ -111,7 +116,8 @@
       '<div class="vitals"><div class="who"><span>' + sideLabel(i) + '</span>' +
       Duel.heroes[state.players[i].hero].name +
       '</div><div class="health">' + '<b></b>'.repeat(Duel.LIFE) + '</div>' +
-      '<div class="energy">' + icon('bolt') + '<b></b><i></i><i></i><i></i><span class="ability"></span></div></div></div>').join('');
+      '<div class="energy">' + icon('bolt') + '<b></b>' + '<i></i>'.repeat(Duel.costFor(state.players[i],3)) +
+      '<span class="ability"></span></div></div></div>').join('');
   }
   function updateHud() {
     all('.player').forEach((el, i) => {
@@ -123,8 +129,10 @@
       el.querySelectorAll('.energy i').forEach((seg, j) => seg.classList.toggle('filled',j < p.energy));
       const badge = el.querySelector('.ability');
       badge.classList.toggle('risk', Duel.atRisk(p));
-      badge.textContent = p.hero === 'bear' ? '强攻 · 同级胜' :
-        p.blocked === Duel.STINGS ? '中毒身亡' : Duel.atRisk(p) ? '蜂刺 ×1 · 再挡反噬' : '蜂刺 ×' + p.stings;
+      if (p.hero === 'mantis') badge.textContent = '双镰 · ' + Duel.costFor(p,3) + ' 点破防';
+      else if (p.hero === 'bear') badge.textContent = '强攻 · 同级胜';
+      else badge.textContent = p.blocked === Duel.STINGS ? '中毒身亡' :
+        Duel.atRisk(p) ? '蜂刺 ×1 · 再挡反噬' : '蜂刺 ×' + p.stings;
     });
   }
 
@@ -132,13 +140,15 @@
     const dual = isPlaying() && local();
     game.classList.toggle('duo-playing', dual);
     $('#controls').innerHTML = (dual ? [0,1] : [0]).map(side => {
+      const player = state.players[side];
       const skills = Duel.moves.map((move, i) => {
-        if (move.id === 'sting' && state.players[side].hero !== 'queen') return '';
-        const cost = i === 4 ? '剩 2 次' : move.cost === 0 ? '无消耗' : icon('bolt') + (move.cost < 0 ? '+1' : '−' + move.cost);
+        if (move.id === 'sting' && player.hero !== 'queen') return '';
+        const price = Duel.costFor(player,i);
+        const cost = i === 4 ? '剩 2 次' : price === 0 ? '无消耗' : icon('bolt') + (price < 0 ? '+1' : '−' + price);
         const hotkey = bind[side][i];
-        const title = move.name + ' (' + hotkey + ') ' + move.text;
+        const title = move.name + ' (' + hotkey + ') ' + (i === 3 ? '消耗 ' + price + ' 点能量。' : '') + move.text;
         return '<button class="skill" data-side="' + side + '" data-move="' + i +
-          '" aria-label="' + title + '" title="' + title + '">' + art(i) +
+          '" aria-label="' + title + '" title="' + title + '">' + moveArt(player,i) +
           '<span class="skill-name">' + move.name + '<span class="cost">' + cost + '</span></span>' +
           '<kbd>' + hotkey + '</kbd></button>';
       });
@@ -205,7 +215,7 @@
         void el.offsetWidth;
         el.classList.add('error');
         sound.tone(136,88,.15,.25);
-        status('能量不足　·　还差 <em>' + (Duel.moves[i].cost - players[side].energy) + '</em> 点');
+        status('能量不足　·　还差 <em>' + (Duel.costFor(players[side],i) - players[side].energy) + '</em> 点');
         clearTimeout(messageTimer);
         messageTimer = setTimeout(reflectChoice,650);
       } else {
@@ -251,7 +261,7 @@
     calls.forEach((el,i) => {
       el.innerHTML = '<span>' + Duel.moves[result.used[i]].name + '</span>';
     });
-    sound.launch(result.used.includes(4));
+    sound.launch(result.used.includes(4), result.used.some((id,i) => id === 3 && state.players[i].hero === 'mantis'));
     reflectChoice();
   }
 
@@ -338,8 +348,8 @@
     $('#score').textContent = '第 ' + state.round + ' 回合　·　剩余生命　' + state.players[0].life + '  :  ' + state.players[1].life;
     const reason = state.result.kind === 'poison' ? '两次蜂刺都被防住，蜂王中毒身亡' :
       state.result.kind === 'advantage' ? '熊战士强攻，同级对撞获胜' : '最后一招';
-    $('#recap').innerHTML = '<small>' + reason + '</small><div>' + art(used[0]) + Duel.moves[used[0]].name +
-      '<b>VS</b>' + Duel.moves[used[1]].name + art(used[1]) + '</div>';
+    $('#recap').innerHTML = '<small>' + reason + '</small><div>' + moveArt(state.players[0],used[0]) + Duel.moves[used[0]].name +
+      '<b>VS</b>' + Duel.moves[used[1]].name + moveArt(state.players[1],used[1]) + '</div>';
   }
   function goHome() {
     if (panel.open) panel.close();
@@ -369,8 +379,14 @@
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
 
-  $('#explain').innerHTML = [...Duel.moves,{name:'强攻',text:Duel.heroes.bear.description}]
-    .map((m,i) => '<div>'+art(i)+'<strong>'+m.name+'</strong><span>'+m.text+'</span></div>').join('');
+  const rules = Duel.moves.slice(0,4).map((m,i) => ({
+    icon:i, name:m.name, text:(i === 3 ? '通常消耗 ' + m.cost + ' 点能量。' : '') + m.text
+  }));
+  for (const h of Object.values(Duel.heroes)) {
+    rules.push({icon:h.icon, name:h.trait, text:h.name + '专属。' + h.description});
+  }
+  $('#explain').innerHTML = rules.map(m =>
+    '<div>' + art(m.icon) + '<strong>' + m.name + '</strong><span>' + m.text + '</span></div>').join('');
   $('#start').onclick = $('#again').onclick = start;
   all('[data-home]').forEach(b => b.onclick = goHome);
   all('[data-mode]').forEach(btn => btn.onclick = () => {
