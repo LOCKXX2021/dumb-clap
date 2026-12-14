@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c1a39">
+  <title>dumb clap</title>
+  <link rel="icon" href="assets/logo.png">
+  <link rel="stylesheet" href="src/style.css">
+  <link rel="stylesheet" href="src/panels.css">
+  <script defer src="src/duel.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/arena.js"></script>
+  <script defer src="src/game.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11 1h11L13 10h7L3 24l5.6-10H2Z"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3L21 12L5 21Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16" stroke-width="5" stroke-linecap="butt"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="M4 5l6 7-6 7m9-14 6 7-6 7" stroke-width="3.5"/></symbol>
+  <symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q6 7 0 14"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M17 10l5 5m0-5-5 5"/></symbol>
+  <symbol id="screen" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M3 15v6h6m6 0h6v-6" stroke-width="2.6"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><path d="M9.3 4.6 10.1 2h3.8l.8 2.6L17 5.9l2.5-.6 1.9 3.3-1.8 2v2.8l1.8 2-1.9 3.3-2.5-.6-2.3 1.3-.8 2.6h-3.8l-.8-2.6L7 18.1l-2.5.6-1.9-3.3 1.8-2v-2.8l-1.8-2 1.9-3.3 2.5.6Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1zM12 6v14"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19" stroke-width="3"/></symbol>
+  <symbol id="bot" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="4"/><path d="M12 7V3M10 3h4M8 12v3m8-3v3M1 12v3M23 12v3"/></symbol>
+  <symbol id="pair" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4"/><path d="M1 20v-1a7 7 0 0114 0v1M15 5a3.5 3.5 0 010 7m3 2q5 1 5 6"/></symbol>
+  <symbol id="map" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 23S3.5 14.3 3.5 9.5a8.5 8.5 0 1117 0C20.5 14.3 12 23 12 23Zm0-10a3.5 3.5 0 100-7 3.5 3.5 0 000 7Z"/></symbol>
+</svg>
+<main id="game" data-screen="home">
+  <div class="backdrop" aria-hidden="true"></div>
+  <canvas id="arena" aria-hidden="true"></canvas>
+  <div class="shade" aria-hidden="true"></div>
+  <header class="top">
+    <div class="place">
+      <svg><use href="#map"/></svg>
+      <div><b>日光港</b><small>SUNPORT ARENA</small></div>
+    </div>
+    <nav aria-label="游戏菜单">
+      <button id="guideButton" class="nav-button" title="玩法说明"><svg><use href="#book"/></svg><span>玩法说明</span></button>
+      <button id="soundButton" class="nav-button" aria-label="关闭声音" title="关闭声音 (M)"><svg><use href="#audio"/></svg></button>
+      <button id="configButton" class="nav-button" aria-label="设置" title="设置"><svg><use href="#gear"/></svg></button>
+      <button id="screenButton" class="nav-button" aria-label="切换全屏" title="切换全屏"><svg><use href="#screen"/></svg></button>
+    </nav>
+  </header>
+  <section id="home" aria-label="dumb clap 主菜单">
+    <h1><img id="logo" src="assets/logo.png" alt="dumb clap"></h1>
+    <div class="home-actions">
+      <div class="switch modes" role="group" aria-label="选择对战模式">
+        <button data-mode="solo" aria-pressed="true"><svg><use href="#bot"/></svg>人机对战</button>
+        <button data-mode="local" aria-pressed="false"><svg><use href="#pair"/></svg>本地双人</button>
+      </div>
+      <button id="start" class="primary" disabled><svg><use href="#play"/></svg><strong>开始对战</strong><svg><use href="#chevron"/></svg></button>
+      <div id="startHint" class="hint">正在加载场地…</div>
+    </div>
+  </section>
+  <section id="match" aria-label="正在对战" hidden>
+    <div id="hud"></div>
+    <div id="timing">
+      <div id="round"></div>
+      <div class="steps">
+        <b>1</b><i></i><b>2</b><i></i><b>出招</b>
+      </div>
+      <div class="track"><div></div></div>
+    </div>
+    <div id="outcome" role="status"></div>
+    <div id="calls"><div></div><div></div></div>
+    <div id="feedback" aria-live="polite"></div>
+    <button id="pauseButton" class="nav-button" aria-label="暂停" title="暂停 (Esc)"><svg><use href="#pause"/></svg></button>
+  </section>
+  <div id="controls" aria-label="出招按键"></div>
+  <section id="end" class="overlay" hidden>
+    <div class="finish">
+      <div id="winLabel" class="eyebrow"></div>
+      <h2 id="winner"></h2>
+      <p id="score"></p>
+      <div id="recap"></div>
+      <button class="primary" id="again">再来一局<svg><use href="#chevron"/></svg></button>
+      <button class="secondary" data-home>返回主菜单</button>
+    </div>
+  </section>
+  <dialog id="panel" aria-labelledby="panelTitle">
+    <header><h2 id="panelTitle"></h2><button id="closePanel" class="nav-button" aria-label="关闭"><svg><use href="#cross"/></svg></button></header>
+    <div id="guide" hidden>
+      <p>双方各有 <b>3 点生命</b>。每轮前两拍选招，第三拍同时出招。先把对手的生命打到 0 就赢。</p>
+      <div id="explain"></div>
+      <p>同级攻击互相抵消，双方仍会消耗能量。出招前可以改选，没选就自动蓄能。能量不足时，保留上一个有效选择。</p>
+      <p class="keys">蓝方 <b>A S D F</b>　红方 <b>H J K L</b>　暂停 <b>Esc</b></p>
+      <p class="muted">人机对战也可点选招式。本地双人共用键盘，出招前只显示是否选好。</p>
+    </div>
+    <div id="settings" hidden>
+      <div class="setting">
+        <h3>对战节奏 <small id="paceHint"></small></h3>
+        <div class="switch" data-pref="pace"><button value="1100">慢速</button><button value="850">标准</button><button value="600">快速</button></div>
+      </div>
+      <div class="setting">
+        <h3>节拍提示音</h3>
+        <div class="switch" data-pref="cue"><button value="clap">拍手</button><button value="bell">钟声</button><button value="none">仅画面</button></div>
+      </div>
+      <div class="setting">
+        <h3>音效音量 <small id="volumeHint"></small></h3>
+        <input id="volume" type="range" aria-label="音效音量" min="0" max="100" step="5">
+      </div>
+      <div class="setting">
+        <h3>画面效果</h3>
+        <div class="switch" data-pref="motion"><button value="full">完整特效</button><button value="reduced">减少晃动与闪光</button></div>
+      </div>
+    </div>
+    <div id="paused" hidden>
+      <button class="primary" id="resume"><svg><use href="#play"/></svg>继续对战</button>
+      <button class="secondary" data-page="settings">游戏设置</button>
+      <button class="secondary" data-page="guide">玩法说明</button>
+      <button class="secondary" data-home>返回主菜单</button>
+    </div>
+    <button class="primary" id="done">知道了</button>
+  </dialog>
+  <div id="notice" role="alert" hidden></div>
+</main>
+</body>
+</html>

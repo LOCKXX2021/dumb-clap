@@ -1,0 +1,174 @@
+* { box-sizing: border-box; }
+:root {
+  --ink: #091637;
+  --navy: #0b1939ed;
+  --lemon: #ffdf33;
+  --aqua: #60eeff;
+  --coral: #ff705a;
+  font-size: min(1vh, .70vw);
+  font-size: min(1dvh, .70vw);
+  color: white;
+  background: #102450;
+  font-family: "Segoe UI","Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",sans-serif;
+  font-weight: 700;
+  -webkit-tap-highlight-color: transparent;
+}
+body, h1, h2, h3, p { margin: 0; }
+body { overflow: hidden; user-select: none; }
+button, input { color: inherit; font: inherit; }
+button {
+  background: transparent; border: 0; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  touch-action: manipulation;
+  transition: transform 110ms ease, background-color 110ms ease, filter 110ms ease, box-shadow 110ms ease;
+}
+button:focus-visible, input:focus-visible { outline: .4rem solid white; outline-offset: .35rem; }
+button:active { filter: brightness(.88); }
+button:disabled { cursor: wait; }
+[hidden] { display: none !important; }
+.symbols { display: none; }
+svg { height: 1.25em; width: 1.25em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+#game { position: relative; width: 100%; height: 100vh; height: 100dvh; isolation: isolate; font-size: 2.15rem; overflow: hidden; }
+#arena, .backdrop, .shade, .overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.backdrop { background: center / 100% 100% no-repeat url('../assets/arena.png'), #52a2e2; }
+.shade {
+  background: linear-gradient(180deg, #081f5160, transparent 17%, transparent 75%, #031236a1 100%),
+              radial-gradient(ellipse at center, transparent 54%, #001d4920);
+}
+.top { position: absolute; top: 3.8%; left: 3%; right: 3%; display: flex; align-items: center; justify-content: space-between; }
+.place { display: flex; align-items: center; gap: 1rem; font-style: italic; text-shadow: 0 .22rem .5rem #041c40aa; }
+.place svg { width: 4rem; height: 4rem; color: var(--lemon); filter: drop-shadow(.2rem .28rem .16rem #182654b3); }
+.place b { font-size: 2.7rem; font-weight: 1000; letter-spacing: .08em; line-height: 1.1; }
+.place small { display: block; font: italic 900 1.4rem/1.35 "Segoe UI", sans-serif; letter-spacing: .105em; }
+nav { display: flex; gap: 1.1rem; }
+.nav-button {
+  min-width: 5.6rem; height: 5.4rem; background-color: #0a1b3dd9; border: .18rem solid #ffffff45; box-shadow: 0 .28rem .4rem #08193338;
+  border-radius: 1.35rem; font-size: 1.95rem; font-weight: 800; gap: .9rem;
+}
+.nav-button svg { width: 2.85rem; height: 2.85rem; }
+#guideButton { padding: 0 1.9rem; }
+@media (hover:hover) {
+  .nav-button:hover, .secondary:hover { background-color: #314c77; transform: translateY(-.25rem); }
+  .primary:hover { filter: brightness(1.09); transform: translateY(-.36rem) skew(-6deg); }
+  .switch button[aria-pressed=false]:hover { background-color: #ffffff1f; }
+}
+h1 { position: absolute; top: 4.8%; left: 50%; width: min(36%,64vh); transform: translateX(-50%); line-height: 0; }
+#logo { width: 100%; filter: drop-shadow(0 1rem .65rem #06154953); pointer-events: none; }
+.home-actions { position: absolute; top: 50%; left: 50%; width: 37rem; transform: translateX(-50%); display: grid; gap: 1.45rem; justify-items: center; }
+.switch {
+  display: flex; align-items: stretch; justify-content: center; background: var(--navy);
+  padding: .46rem; border: .18rem solid #ffffff73; border-radius: 1.65rem;
+  box-shadow: 0 .44rem .8rem #09183b35; width: 100%;
+}
+.switch button { padding: 1rem .4rem; font-size: 2.05rem; font-weight: 800; border-radius: 1.1rem; gap: .8rem; flex: 1; white-space: nowrap; }
+.switch button[aria-pressed=true] { background: #edf8ff; color: var(--ink); box-shadow: 0 .18rem .25rem #0004; }
+.primary {
+  position: relative; font-weight: 1000; color: var(--ink); text-shadow: 0 .12rem .1rem #fff7;
+  border: .34rem solid var(--ink); background: linear-gradient(#ffe951 0%, #ffd121 72%, #ffc812 100%);
+  border-radius: 1.9rem; height: 8.15rem; width: 100%; gap: 1.5rem; font-size: 3.2rem; line-height: 1;
+  box-shadow: inset 0 .39rem .1rem #fff799, inset 0 -.58rem 0 #fa930e, 0 .42rem 0 var(--ink), .2rem .95rem 2.2rem #03163a59;
+  transform: skew(-6deg);
+}
+.primary:active { transform: translateY(.36rem) skew(-6deg); }
+.primary strong { letter-spacing: .07em; font-size: 3.5rem; font-weight: 1000; }
+.primary svg { width: 3rem; height: 3rem; }
+#start { height: 8.8rem; }
+#start svg:last-child { position: absolute; right: 2.1rem; color: #bb640b; opacity: .65; }
+#start svg:first-child { width: 3.4rem; height: 3.4rem; }
+.hint { font-size: 1.84rem; line-height: 1.4; color: white; text-shadow: 0 .14rem .38rem #07142b; padding: .36rem 1.4rem; border-radius: .9rem; background: #08183d9e; margin-top: .35rem; white-space: nowrap; }
+kbd { font: 900 1em/1.25 'Segoe UI',sans-serif; }
+.hint kbd { padding: 0 .6em; margin-right: .45em; font-size: .9em; border: .15rem solid #fffd; border-radius: .5rem; }
+#controls { position: absolute; bottom: 3.6%; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 6rem; }
+.bar { display: flex; align-items: center; justify-content: center; gap: 1.65rem; }
+.skill {
+  flex: none; position: relative; height: 9.8rem; width: 20.3rem; background: linear-gradient(115deg, #172c53f7, #081530f5);
+  border: .22rem solid #bfdef696; border-radius: 1.78rem; color: #fff;
+  box-shadow: 0 .56rem #061431, 0 1.05rem 1.5rem #04183575, inset 0 .18rem #fff2;
+  transform: skew(-5deg); gap: 1.25rem; padding: .78rem 1.2rem .78rem .78rem; justify-content: flex-start;
+}
+.skill-art {
+  flex: none; width: 7.65rem; aspect-ratio: 1;
+  background: url('../assets/moves.png') 0 0 / 200% 200%; border-radius: 1.05rem;
+  box-shadow: inset 0 0 0 .21rem #ffffff8c, inset 0 -.5rem .5rem #00123744;
+}
+.skill-art.m1 { background-position: 100% 0; }
+.skill-art.m2 { background-position: 0 100%; }
+.skill-art.m3 { background-position: 100% 100%; }
+.skill kbd {
+  position: absolute; left: -.85rem; top: -.85rem; background: #f7fcff; color: #081430; font-size: 2.05rem;
+  border: .25rem solid #0a1938; border-radius: .8rem; min-width: 3.5rem; padding: .05rem .35rem .25rem; box-shadow: inset 0 -.32rem #b8c5d2;
+}
+.skill-name { display: grid; gap: .42rem; font-size: 2.35rem; justify-items: start; font-weight: 1000; transform: skew(5deg); letter-spacing: .04em; }
+.cost { display: flex; align-items: center; font: 900 2rem/1.3 "Segoe UI","Microsoft YaHei",sans-serif; color: #ffd858; letter-spacing: .02em; }
+.cost svg { width: 2.1rem; height: 2.1rem; }
+.m0 + .skill-name .cost { color: #51f7d6; }
+.m1 + .skill-name .cost { color: #95dcff; font-size: 1.7rem; }
+.skill.selected {
+  border-color: var(--lemon); transform: translateY(-.9rem) skew(-5deg);
+  box-shadow: 0 0 0 .22rem #fff5a7, 0 .55rem #c67413, 0 0 2rem #ffbf3499;
+  background: linear-gradient(110deg, #293e60, #153868);
+}
+.skill.locked { filter: saturate(.25); color: #ccdae9; border-color: #718195; }
+.skill.locked .skill-art { opacity: .48; }
+@media (hover:hover) {
+  #game:not(.duo-playing) .skill:not(.locked):hover { transform: translateY(-.58rem) skew(-5deg); filter: brightness(1.18); }
+}
+.skill.error { animation: bump .22s; border-color: #ff735c; }
+@keyframes bump { 25%,75% { transform: translateX(.48rem); } 50% { transform: translateX(-.48rem); } }
+#game:not([data-screen="home"]) .top { display: none; }
+#game[data-screen="end"] #controls { display: none; }
+#game[data-screen="playing"] .shade { background: linear-gradient(#000d2e8f,transparent 21%, transparent 69%, #041231cb); }
+#pauseButton { position: absolute; right: 2.6%; bottom: 4.5%; }
+#hud { position: absolute; top: 3.5%; left: 3%; right: 3%; display: flex; justify-content: space-between; pointer-events: none; }
+.player { display: flex; position: relative; width: 39%; align-items: flex-start; --team: var(--aqua); --deep: #008def; }
+.player.red { --team: #ff8467; --deep: #ff3145; flex-direction: row-reverse; text-align: right; }
+.portrait { flex: none; width: 11.65rem; height: 11.65rem; padding: .36rem; background: var(--team); border: .44rem solid var(--ink); border-radius: 2.8rem; transform: skew(-6deg); box-shadow: 0 .35rem .4rem #04143066; overflow: hidden; z-index: 1; }
+.portrait div { width: 100%; height: 100%; border-radius: 2.1rem; background: url('../assets/blue.png') 14% .7% / 946% auto, linear-gradient(120deg,var(--deep),var(--team)); }
+.red .portrait { transform: skew(6deg); }
+.red .portrait div { background: url('../assets/red.png') 12.6% .8% / 910% auto, linear-gradient(120deg,var(--team),var(--deep)); }
+.vitals { flex: 1; min-width: 0; margin: 0 -2.4rem; }
+.who, .energy { display: flex; align-items: center; padding: 0 3.8rem; gap: 1.3rem; }
+.who { text-shadow: 0 .22rem .32rem #041534; font-size: 2.5rem; font-style: italic; height: 3.85rem; font-weight: 900; }
+.who span { background: var(--team); color: var(--ink); padding: .2rem 1rem; border-radius: .6rem; font: italic 1000 1.8rem/1.3 "Segoe UI",sans-serif; text-shadow: none; }
+.health { display: flex; gap: .48rem; background: var(--ink); border-radius: .92rem; height: 3.8rem; padding: .5rem; transform: skew(-15deg); box-shadow: 0 .23rem .45rem #09163488, inset 0 .12rem #fff6; }
+.health b { flex: 1; display: block; height: 100%; background: linear-gradient(var(--team) 0 42%, var(--deep)); border-radius: .24rem; box-shadow: inset 0 .24rem #fff8; }
+.health .lost { background: #314468; box-shadow: inset 0 .3rem .25rem #0004; }
+.energy { width: fit-content; background: var(--navy); border-radius: 0 0 1.2rem 1.2rem; padding-right: 1.8rem; height: 4rem; gap: .6rem; color: var(--lemon); font: italic 1000 2.65rem "Segoe UI",sans-serif; }
+.energy svg { width: 2.4rem; height: 2.4rem; }
+.energy i { width: 3rem; height: 1.25rem; background-color: #45506b; border-radius: .24rem; transform: skew(-20deg); }
+.energy .filled { background: #ffdf40; box-shadow: inset 0 .23rem #fff5b3,0 0 .8rem #ffcb3259; }
+.energy b { margin: 0 .6rem 0 -.1rem; }
+.red :is(.health,.who,.energy) { flex-direction: row-reverse; }
+.red .health { transform: skew(15deg); }
+.red .energy { margin-left: auto; padding: 0 3.8rem 0 1.8rem; }
+#timing { position: absolute; left: 50%; top: 2.8%; transform: translateX(-50%); display: grid; justify-items: center; }
+#round { font-size: 2.1rem; font-weight: 1000; font-style: italic; letter-spacing: .09em; text-shadow: 0 .22rem .4rem #041331; }
+.steps { display: flex; align-items: center; margin: 1.1rem 0; }
+.steps b { height: 6rem; min-width: 6rem; padding: 0 1.1rem; border-radius: 50rem; background: #11254a; border: .35rem solid #ffffffa8; display: grid; place-items: center; font: italic 1000 3.6rem/1 "Segoe UI","Microsoft YaHei",sans-serif; box-shadow: 0 .45rem #0b1836; }
+.steps b:last-child { font-size: 2.32rem; }
+.steps i { display: block; width: 2.4rem; height: .72rem; background: #0b1e42; }
+.steps .current { color: var(--ink); background: var(--lemon); border-color: #fff8cf; animation: pop .25s ease-out; }
+.steps .passed { background-color: #68f6fa; color: var(--ink); }
+@keyframes pop { 0%{ transform: scale(.85); } 55%{ transform: scale(1.12); } }
+#calls { position: absolute; width: 100%; top: 20%; display: flex; justify-content: space-between; padding: 0 var(--side); pointer-events: none; }
+#calls > div { transform: translateX(-50%); width: max-content; }
+#calls > div:last-child { transform: translateX(50%); }
+#calls span, .callout { display: inline-flex; align-items: center; justify-content: center; padding: .75rem 2rem; gap: .7rem; background: var(--navy); border-radius: 1.1rem; box-shadow: 0 .37rem .5rem #09234240; }
+#calls span { border-bottom: .4rem solid var(--aqua); animation: pop .13s; }
+#calls > div:last-child span { border-color: var(--coral); }
+#outcome { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; }
+#outcome b, #winner { font-weight: 1000; color: var(--lemon); font-size: 5.8rem; font-style: italic; -webkit-text-stroke: .95rem var(--ink); paint-order: stroke fill; text-shadow: 0 .75rem var(--ink); }
+#outcome b { display: block; animation: pop .19s; }
+#feedback { position: absolute; width: 100%; text-align: center; bottom: calc(5.9% + 10rem); pointer-events: none; font-size: 2rem; }
+#feedback em { font-style: normal; color: var(--lemon); }
+.track { position: absolute; top: calc(100% + .1rem); width: 100%; height: .64rem; border-radius: 1rem; background: #102350a3; overflow: hidden; }
+.track div { height: 100%; background: var(--lemon); }
+.duo-playing .bar { gap: 1.15rem; }
+.duo-playing .skill { width: 15rem; height: 8.4rem; gap: .9rem; padding: .68rem; }
+.duo-playing .skill-art { width: 5.7rem; }
+.duo-playing .skill-name { font-size: 1.95rem; }
+.duo-playing .skill kbd { font-size: 1.75rem; min-width: 3.05rem; }
+.duo-playing #pauseButton { bottom: auto; top: 17%; right: 2%; }
+.duo-playing #controls { gap: 7rem; }
+.duo-playing .bar::before { content: 'P1'; color: var(--aqua); font: italic 1000 2.6rem "Segoe UI", sans-serif; text-shadow: 0 .2rem .3rem var(--ink); margin-right: .6rem; }
+.duo-playing .bar:last-child::before { content: 'P2'; color: var(--coral); }

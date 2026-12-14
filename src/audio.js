@@ -1,0 +1,108 @@
+// The contrast between the two short claps and the bass hit marks the reveal.
+class AudioKit {
+  constructor(prefs) {
+    this.prefs = prefs;
+  }
+  unlock() {
+    try {
+      if (!this.ctx) {
+        this.ctx = new AudioContext({ latencyHint: 'interactive' });
+        this.master = this.ctx.createGain();
+        const comp = this.ctx.createDynamicsCompressor();
+        this.master.connect(comp).connect(this.ctx.destination);
+        this.volume();
+        this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+        const data = this.noise.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1;
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    } catch { /* All cues are also shown visually. */ }
+  }
+  volume() {
+    if (this.master) this.master.gain.setTargetAtTime(this.prefs.mute ? 0 : this.prefs.volume / 100, this.ctx.currentTime, .008);
+  }
+  envelope(node, when, length, peak, attack) {
+    const gate = this.ctx.createGain();
+    gate.gain.setValueAtTime(.0001, when);
+    gate.gain.linearRampToValueAtTime(peak, when + attack);
+    gate.gain.exponentialRampToValueAtTime(.0001, when + length);
+    node.connect(gate).connect(this.master);
+  }
+  tone(hz, endHz, length, peak, delay = 0, type = 'sine') {
+    if (!this.ctx || this.prefs.mute) return;
+    const when = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(hz, when);
+    osc.frequency.exponentialRampToValueAtTime(endHz, when + length * .78);
+    this.envelope(osc, when, length, peak, .004);
+    osc.start(when);
+    osc.stop(when + length);
+  }
+  burst(hz, endHz, length, peak, delay = 0, attack = .001) {
+    if (!this.ctx || this.prefs.mute) return;
+    const when = this.ctx.currentTime + delay;
+    const source = this.ctx.createBufferSource();
+    source.buffer = this.noise;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(hz, when);
+    filter.frequency.exponentialRampToValueAtTime(endHz, when + length);
+    filter.Q.value = .85;
+    this.envelope(filter, when, length, peak, attack);
+    source.connect(filter);
+    source.start(when, Math.random() * .25, length);
+  }
+  click() {
+    this.tone(780, 510, .075, .16);
+    this.tone(1170, 890, .055, .08, .024);
+  }
+  cue(second) {
+    if (this.prefs.cue === 'none') return;
+    if (this.prefs.cue === 'bell') {
+      const pitch = second ? 830.61 : 622.25;
+      for (const [overtone, level] of [[1,.34], [2.06,.11], [3.11,.06], [4.25,.03]]) {
+        this.tone(pitch * overtone, pitch * overtone, 1.25 / Math.sqrt(overtone), level);
+      }
+      return;
+    }
+    const pitch = second ? 1.22 : 1;
+    this.burst(1540 * pitch, 1000, .053, 1.32);
+    this.burst(920 * pitch, 570, .086, 1, .009);
+    this.burst(2450 * pitch, 980, .136, 1, .02);
+    this.burst(1200, 600, .32, .36, .051);
+    this.tone(356 * pitch, 162, .102, .24, 0, 'triangle');
+  }
+  launch() {
+    this.tone(172, 56, .22, .42);
+    this.burst(440, 3400, .21, .53, 0, .08);
+  }
+  impact(kind) {
+    if (kind === 'block' || kind === 'clash') {
+      this.burst(4600, 1000, .32, .9);
+      this.tone(1060, 910, .31, .28);
+      this.tone(1662, 1700, .47, .15);
+    } else if (kind === 'break' || kind === 'hit') {
+      this.tone(150, 41, .43, .87);
+      this.tone(285, 76, .19, .36, .006, 'triangle');
+      this.burst(1110, 145, .35, 1.6);
+      this.burst(4000, 790, .18, .9);
+      if (kind === 'break') {
+        this.burst(4100, 580, .51, .95, .065);
+        this.tone(90, 50, .41, .58, .08);
+      }
+    } else if (kind === 'guard') {
+      this.tone(270, 122, .24, .27);
+    } else {
+      this.tone(412, 830, .2, .22);
+      this.tone(830, 1244, .24, .17, .065);
+    }
+  }
+  finish(won) {
+    const notes = won ? [392, 494, 587, 784, 987] : [370, 330, 246, 196];
+    notes.forEach((f,i) => {
+      this.tone(f, f, .64, .31, i * .104, 'triangle');
+      this.tone(f / 2, f / 2, .67, .21, i * .104);
+    });
+  }
+}
