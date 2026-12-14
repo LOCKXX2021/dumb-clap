@@ -25,7 +25,7 @@
   const newPlayers = () => Duel.start([prefs.blue, prefs.red]);
   const state = {
     page: 'home', prefs, players: newPlayers(), round: 0, beat: 0,
-    chosen: [null,null], queued: [null,null], result: null, past: []
+    chosen: [null,null], queued: [null,null], result: null, past: [], recording: null
   };
   const arena = new Arena($('#arena'));
   const sound = new AudioKit(prefs);
@@ -36,6 +36,8 @@
   const calls = all('#calls > div');
   const local = () => prefs.mode === 'local';
   const isPlaying = () => state.page === 'playing';
+  const isReplaying = () => state.page === 'replay';
+  const playback = { frames: [], index: 0, speed: 1, playing: false, ended: false };
   let ready = false, panelPage = '', elapsed = 0, lastTime = 0, animationTime = 0;
   let nextPaint = 0, messageTimer, noticeTimer;
   let didImpact = false;
@@ -230,6 +232,20 @@
     reflectChoice();
   }
 
+  function presentResult(result, silent = false) {
+    state.result = result;
+    // Both bars show the spent resources at reveal. Damage and venom wait for impact.
+    state.players = result.next.map((p,i) => ({
+      ...p, life: state.players[i].life, blocked: state.players[i].blocked
+    }));
+    updateHud();
+    calls.forEach((el,i) => {
+      el.innerHTML = '<span>' + Duel.moves[result.used[i]].name + '</span>';
+    });
+    if (!silent) sound.launch(result.used.includes(4), result.used.some((id,i) => id === 3 && state.players[i].hero === 'mantis'));
+    reflectChoice();
+  }
+
   // All input and animation use one monotonic clock. The computer cannot read this round's pick.
   function phase(n) {
     state.beat = n;
@@ -250,28 +266,18 @@
       sound.cue(n === 1);
       return;
     }
-    const result = state.result = Duel.resolve(state.players, state.chosen);
-    // Both bars show the spent resources at reveal. Damage and venom wait for impact.
-    state.players = result.next.map((p,i) => ({
-      ...p, life: state.players[i].life, blocked: state.players[i].blocked
-    }));
-    updateHud();
+    const result = Duel.resolve(state.players, state.chosen);
+    Replay.append(state.recording, result.used);
+    presentResult(result);
     state.past.push(result.used[0]);
     if (state.past.length > 4) state.past.shift();
-    calls.forEach((el,i) => {
-      el.innerHTML = '<span>' + Duel.moves[result.used[i]].name + '</span>';
-    });
-    sound.launch(result.used.includes(4), result.used.some((id,i) => id === 3 && state.players[i].hero === 'mantis'));
-    reflectChoice();
   }
 
-  function impact() {
-    didImpact = true;
-    const result = state.result;
+  function presentImpact(result, silent = false) {
     state.players = result.next;
     updateHud();
     reflectChoice();
-    sound.impact(result.kind);
+    if (!silent) sound.impact(result.kind);
     const outcome = {
       charge:'双双蓄能', wait:'蓄能 +1', guard:'双方防御',
       clash:'抵消！', block:'挡住了！', hit:'命中！', break:'重击！',
@@ -282,12 +288,20 @@
     if (result.kind === 'break' && result.used[result.hit] === 1) outcome.break = '破防！';
     $('#outcome').innerHTML = '<b class="' + result.kind + '">' + outcome[result.kind] + '</b>';
   }
+  function impact() {
+    didImpact = true;
+    presentImpact(state.result);
+  }
   function sync(now) {
     if (panel.open) return;
     if (now < lastTime) return;
     const delta = now - lastTime;
     lastTime = now;
     animationTime += Math.min(delta,100) / 1000;
+    if (isReplaying()) {
+      syncReplay(delta);
+      return;
+    }
     if (!isPlaying()) return;
     if (delta > prefs.pace) {
       openPanel('paused');
@@ -310,7 +324,7 @@
     if (!isPlaying()) nextPaint = now + 1000 / 35;
     sync(now);
     const p = state.page === 'end' ? 1 : elapsed/prefs.pace;
-    if (isPlaying()) {
+    if (isPlaying() || isReplaying()) {
       track.style.transform = 'scaleX(' + Math.max(0,1 - (state.beat+p)/2) + ')';
     }
     arena.draw(state, animationTime,p);
@@ -322,6 +336,7 @@
     $('#end').hidden = name !== 'end';
     $('#pauseButton').hidden = name !== 'playing';
     $('#controls').hidden = name !== 'playing';
+    $('#replayControls').hidden = name !== 'replay';
     nextPaint = 0;
     clearTimeout(messageTimer);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -330,7 +345,9 @@
     if (!ready) return;
     sound.unlock();
     setPage('playing');
-    Object.assign(state,{players: newPlayers(), past: [], round: 0, queued:[null,null], result:null});
+    Object.assign(state,{players: newPlayers(), past: [], round: 0, queued:[null,null], result:null,
+      recording: Replay.create([prefs.blue,prefs.red])});
+    playback.playing = false;
     elapsed = 0;
     lastTime = performance.now();
     makeHud();
@@ -351,7 +368,109 @@
     $('#recap').innerHTML = '<small>' + reason + '</small><div>' + moveArt(state.players[0],used[0]) + Duel.moves[used[0]].name +
       '<b>VS</b>' + Duel.moves[used[1]].name + moveArt(state.players[1],used[1]) + '</div>';
   }
+  function updateReplayControls() {
+    const count = playback.frames.length;
+    $('#replayPlay').textContent = playback.playing ? '暂停' : playback.ended ? '重新播放' : '播放';
+    $('#replayPrev').disabled = playback.index === 0;
+    $('#replayNext').disabled = playback.index >= count - 1;
+    $('#replaySeek').max = Math.max(count,1);
+    $('#replaySeek').value = playback.index + 1;
+    $('#replayPosition').textContent = (playback.index + 1) + ' / ' + count;
+    all('[data-speed]').forEach(btn => btn.setAttribute('aria-pressed',String(Number(btn.value) === playback.speed)));
+  }
+  function replayStatus() {
+    status('战斗回放　·　第 ' + (playback.index + 1) + ' 回合 / 共 ' + playback.frames.length + ' 回合');
+  }
+  function loadReplayRound(index) {
+    playback.index = Math.max(0,Math.min(index,playback.frames.length - 1));
+    playback.ended = false;
+    didImpact = false;
+    elapsed = 0;
+    state.players = playback.frames[playback.index].before.map(p => ({...p}));
+    state.result = null;
+    state.beat = 0;
+    state.round = playback.index + 1;
+    steps.forEach((el,i) => el.className = i === 0 ? 'current' : '');
+    $('#round').textContent = '回放 ' + String(state.round).padStart(2,'0');
+    $('#outcome').textContent = '';
+    calls.forEach(el => el.textContent = '');
+    updateHud();
+    updateReplayControls();
+    replayStatus();
+    if (playback.playing) sound.cue(false);
+  }
+  function startReplay() {
+    playback.frames = Replay.frames(state.recording);
+    if (!playback.frames.length) return;
+    sound.unlock();
+    playback.speed = 1;
+    playback.playing = true;
+    setPage('replay');
+    loadReplayRound(0);
+    lastTime = performance.now();
+  }
+  function syncReplay(delta) {
+    if (!playback.playing) return;
+    if (delta > prefs.pace) {
+      playback.playing = false;
+      updateReplayControls();
+      return;
+    }
+    elapsed += delta * playback.speed;
+    const frame = playback.frames[playback.index];
+    if (state.beat === 2 && !didImpact && elapsed >= prefs.pace * .39) {
+      didImpact = true;
+      presentImpact(frame.result);
+      replayStatus();
+    }
+    if (elapsed < prefs.pace) return;
+    elapsed %= prefs.pace;
+    if (state.beat < 2) {
+      state.beat++;
+      steps.forEach((el,i) => el.className = i === state.beat ? 'current' : i < state.beat ? 'passed' : '');
+      if (state.beat === 1) sound.cue(true);
+      if (state.beat === 2) presentResult(frame.result);
+      replayStatus();
+      return;
+    }
+    if (playback.index + 1 < playback.frames.length) {
+      loadReplayRound(playback.index + 1);
+    } else {
+      playback.playing = false;
+      playback.ended = true;
+      elapsed = prefs.pace;
+      updateReplayControls();
+      status('回放结束　·　共 ' + playback.frames.length + ' 回合');
+      sound.finish(local() || !frame.result.winner);
+    }
+  }
+  function toggleReplay() {
+    if (playback.ended) loadReplayRound(0);
+    playback.playing = !playback.playing;
+    lastTime = performance.now();
+    updateReplayControls();
+  }
+  function stepReplay(offset) {
+    playback.playing = false;
+    loadReplayRound(playback.index + offset);
+  }
+  function exitReplay() {
+    playback.playing = false;
+    const final = playback.frames[playback.frames.length - 1];
+    state.players = final.before.map(p => ({...p}));
+    presentResult(final.result, true);
+    presentImpact(final.result, true);
+    didImpact = true;
+    state.round = playback.frames.length;
+    state.beat = 2;
+    $('#round').textContent = '第 ' + String(state.round).padStart(2,'0') + ' 回合';
+    steps.forEach(el => el.className = 'passed');
+    updateHud();
+    status('');
+    setPage('end');
+  }
   function goHome() {
+    playback.playing = false;
     if (panel.open) panel.close();
     setPage('home');
     game.classList.remove('duo-playing');
@@ -363,6 +482,10 @@
 
   function openPanel(page) {
     panelPage = page;
+    if (isReplaying()) {
+      playback.playing = false;
+      updateReplayControls();
+    }
     const titles = {guide:'玩法说明',settings:'游戏设置',paused:'已暂停'};
     $('#panelTitle').textContent = titles[page];
     Object.keys(titles).forEach(id => $('#' + id).hidden = id !== page);
@@ -388,6 +511,19 @@
   $('#explain').innerHTML = rules.map(m =>
     '<div>' + art(m.icon) + '<strong>' + m.name + '</strong><span>' + m.text + '</span></div>').join('');
   $('#start').onclick = $('#again').onclick = start;
+  $('#watchReplay').onclick = startReplay;
+  $('#replayPlay').onclick = toggleReplay;
+  $('#replayPrev').onclick = () => stepReplay(-1);
+  $('#replayNext').onclick = () => stepReplay(1);
+  $('#replayExit').onclick = exitReplay;
+  $('#replaySeek').oninput = event => {
+    playback.playing = false;
+    loadReplayRound(Number(event.target.value) - 1);
+  };
+  all('[data-speed]').forEach(btn => btn.onclick = () => {
+    playback.speed = Number(btn.value);
+    updateReplayControls();
+  });
   all('[data-home]').forEach(b => b.onclick = goHome);
   all('[data-mode]').forEach(btn => btn.onclick = () => {
     sound.unlock();
@@ -455,6 +591,22 @@
       }
       return;
     }
+    if (isReplaying()) {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        toggleReplay();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        stepReplay(-1);
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        stepReplay(1);
+      } else if (e.code === 'Escape') {
+        e.preventDefault();
+        exitReplay();
+      }
+      return;
+    }
     if (e.code === 'Escape' && isPlaying()) {
       e.preventDefault();
       openPanel('paused');
@@ -478,6 +630,10 @@
   });
   function autoPause() {
     if (isPlaying() && !panel.open) openPanel('paused');
+    else if (isReplaying()) {
+      playback.playing = false;
+      updateReplayControls();
+    }
   }
   window.addEventListener('blur',autoPause);
   document.addEventListener('visibilitychange',() => {

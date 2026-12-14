@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="src/style.css">
   <link rel="stylesheet" href="src/panels.css">
   <script defer src="src/duel.js"></script>
+  <script defer src="src/replay.js"></script>
   <script defer src="src/audio.js"></script>
   <script defer src="src/arena.js"></script>
   <script defer src="src/game.js"></script>
@@ -70,6 +71,21 @@
     <div id="calls"><div></div><div></div></div>
     <div id="feedback" aria-live="polite"></div>
     <button id="pauseButton" class="nav-button" aria-label="暂停" title="暂停 (Esc)"><svg><use href="#pause"/></svg></button>
+    <section id="replayControls" aria-label="战斗回放控制" hidden>
+      <button id="replayPrev" class="secondary">上一回合</button>
+      <button id="replayPlay" class="primary">暂停</button>
+      <button id="replayNext" class="secondary">下一回合</button>
+      <label class="replay-seek">回合
+        <input id="replaySeek" type="range" min="1" value="1" step="1" aria-label="跳转到回合">
+        <span id="replayPosition">1 / 1</span>
+      </label>
+      <div class="switch replay-speed" role="group" aria-label="回放速度">
+        <button value="0.5" data-speed aria-pressed="false">0.5×</button>
+        <button value="1" data-speed aria-pressed="true">1×</button>
+        <button value="2" data-speed aria-pressed="false">2×</button>
+      </div>
+      <button id="replayExit" class="secondary">退出回放</button>
+    </section>
   </section>
   <div id="controls" aria-label="出招按键"></div>
   <section id="end" class="overlay" hidden>
@@ -79,6 +95,7 @@
       <p id="score"></p>
       <div id="recap"></div>
       <button class="primary" id="again">再来一局<svg><use href="#chevron"/></svg></button>
+      <button class="secondary" id="watchReplay">观看回放</button>
       <button class="secondary" data-home>重新选英雄</button>
     </div>
   </section>
