@@ -114,7 +114,7 @@ kbd { font: 900 1em/1.25 'Segoe UI',sans-serif; }
 .skill.locked { filter: saturate(.25); color: #ccdae9; border-color: #718195; }
 .skill.locked .skill-art { opacity: .48; }
 @media (hover:hover) {
-  #game:not(.duo-playing) .skill:not(.locked):hover { transform: translateY(-.58rem) skew(-5deg); filter: brightness(1.18); }
+  .skill:not(.locked):hover { transform: translateY(-.58rem) skew(-5deg); filter: brightness(1.18); }
 }
 .skill.error { animation: bump .22s; border-color: #ff735c; }
 @keyframes bump { 25%,75% { transform: translateX(.48rem); } 50% { transform: translateX(-.48rem); } }
@@ -170,15 +170,6 @@ kbd { font: 900 1em/1.25 'Segoe UI',sans-serif; }
 #feedback em { font-style: normal; color: var(--lemon); }
 .track { position: absolute; top: calc(100% + .1rem); width: 100%; height: .64rem; border-radius: 1rem; background: #102350a3; overflow: hidden; }
 .track div { height: 100%; background: var(--lemon); }
-.duo-playing .bar { gap: 1.15rem; }
-.duo-playing .skill { width: min(14.5rem,8vw); height: 8.4rem; gap: .8rem; padding: .68rem; }
-.duo-playing .skill-art { width: 5.7rem; }
-.duo-playing .skill-name { font-size: 1.95rem; }
-.duo-playing .skill kbd { font-size: 1.75rem; min-width: 3.05rem; }
-.duo-playing #pauseButton { bottom: auto; top: 17%; right: 2%; }
-.duo-playing #controls { gap: 4rem; }
-.duo-playing .bar::before { content: 'P1'; color: var(--aqua); font: italic 1000 2.6rem "Segoe UI", sans-serif; text-shadow: 0 .2rem .3rem var(--ink); margin-right: .6rem; }
-.duo-playing .bar:last-child::before { content: 'P2'; color: var(--coral); }
 
 /* Hero selection */
 #roster { position: absolute; top: 72.4%; width: 100%; display: flex; justify-content: space-between; padding: 0 3.45%; }
@@ -216,9 +207,3 @@ kbd { font: 900 1em/1.25 'Segoe UI',sans-serif; }
 .skill[data-move="4"].selected { border-color: var(--lemon); }
 .skill:disabled { cursor: default; }
 #outcome .poison { color: #f0a4ff; }
-.duo-playing .skill .cost { font-size: 1.49rem; letter-spacing: 0; }
-@media (max-aspect-ratio: 173/100) {
-  .duo-playing .skill-art { width: 4.7rem; }
-  .duo-playing .skill { gap: .43rem; padding: .43rem; }
-  .duo-playing .bar { gap: .97rem; }
-}

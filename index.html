@@ -49,11 +49,8 @@
     <h1><img id="logo" src="assets/logo.png" alt="dumb clap"></h1>
     <div id="roster" aria-label="选择双方英雄"></div>
     <div class="home-actions">
-      <div class="switch modes" role="group" aria-label="选择对战模式">
-        <button data-mode="solo" aria-pressed="true"><svg><use href="#bot"/></svg>人机对战</button>
-        <button data-mode="local" aria-pressed="false"><svg><use href="#pair"/></svg>本地双人</button>
-      </div>
-      <button id="start" class="primary" disabled><svg><use href="#play"/></svg><strong>开始对战</strong><svg><use href="#chevron"/></svg></button>
+      <button id="start" class="primary" disabled><svg><use href="#bot"/></svg><strong>人机练习</strong><svg><use href="#chevron"/></svg></button>
+      <button id="friendsButton" class="secondary"><svg><use href="#pair"/></svg>好友对战</button>
       <div id="startHint" class="hint">正在加载场地…</div>
     </div>
   </section>
@@ -88,8 +85,14 @@
       <p>双方各有 <b>3 点生命</b>。前两拍选招，第三拍同时出招。对手生命归零就赢。</p>
       <div id="explain"></div>
       <p>同级攻击通常互相抵消，照扣能量或次数。只有用防御挡下蜂刺才算格挡。</p>
-      <p class="keys">蓝方 <b>A S D F</b>　红方 <b>H J K L</b>　蜂刺 <b>Q / U</b>　暂停 <b>Esc</b></p>
-      <p class="muted">也可点击选招。没选自动蓄能，能量不足时保留上次有效选择。双人共用键盘。</p>
+      <p class="keys">选招 <b>A S D F</b>　蜂刺 <b>Q</b>　暂停 <b>Esc</b></p>
+      <p class="muted">也可点击选招。没选自动蓄能，能量不足时保留上次有效选择。</p>
+    </div>
+    <div id="friends" hidden>
+      <p>好友房需要在电脑上启动试玩服务。单文件版可离线练习。</p>
+      <p>自己试，双击项目里的 <b>开始试玩.cmd</b>，创建房间后点「打开对手窗口」。</p>
+      <p>和朋友玩，双击 <b>同网好友试玩.cmd</b>，创建房间后点「邀请好友」，让同一网络下的朋友扫码。</p>
+      <p class="muted">启动脚本会自动打开浏览器。游戏期间请保持服务窗口开启。</p>
     </div>
     <div id="settings" hidden>
       <div class="setting">

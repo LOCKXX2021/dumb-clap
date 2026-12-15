@@ -123,7 +123,7 @@ kbd { font: 900 1em/1.25 'Segoe UI',sans-serif; }
 .skill.locked { filter: saturate(.25); color: #ccdae9; border-color: #718195; }
 .skill.locked .skill-art { opacity: .48; }
 @media (hover:hover) {
-  #game:not(.duo-playing) .skill:not(.locked):hover { transform: translateY(-.58rem) skew(-5deg); filter: brightness(1.18); }
+  .skill:not(.locked):hover { transform: translateY(-.58rem) skew(-5deg); filter: brightness(1.18); }
 }
 .skill.error { animation: bump .22s; border-color: #ff735c; }
 @keyframes bump { 25%,75% { transform: translateX(.48rem); } 50% { transform: translateX(-.48rem); } }
@@ -179,15 +179,6 @@ kbd { font: 900 1em/1.25 'Segoe UI',sans-serif; }
 #feedback em { font-style: normal; color: var(--lemon); }
 .track { position: absolute; top: calc(100% + .1rem); width: 100%; height: .64rem; border-radius: 1rem; background: #102350a3; overflow: hidden; }
 .track div { height: 100%; background: var(--lemon); }
-.duo-playing .bar { gap: 1.15rem; }
-.duo-playing .skill { width: min(14.5rem,8vw); height: 8.4rem; gap: .8rem; padding: .68rem; }
-.duo-playing .skill-art { width: 5.7rem; }
-.duo-playing .skill-name { font-size: 1.95rem; }
-.duo-playing .skill kbd { font-size: 1.75rem; min-width: 3.05rem; }
-.duo-playing #pauseButton { bottom: auto; top: 17%; right: 2%; }
-.duo-playing #controls { gap: 4rem; }
-.duo-playing .bar::before { content: 'P1'; color: var(--aqua); font: italic 1000 2.6rem "Segoe UI", sans-serif; text-shadow: 0 .2rem .3rem var(--ink); margin-right: .6rem; }
-.duo-playing .bar:last-child::before { content: 'P2'; color: var(--coral); }
 
 /* Hero selection */
 #roster { position: absolute; top: 72.4%; width: 100%; display: flex; justify-content: space-between; padding: 0 3.45%; }
@@ -225,12 +216,6 @@ kbd { font: 900 1em/1.25 'Segoe UI',sans-serif; }
 .skill[data-move="4"].selected { border-color: var(--lemon); }
 .skill:disabled { cursor: default; }
 #outcome .poison { color: #f0a4ff; }
-.duo-playing .skill .cost { font-size: 1.49rem; letter-spacing: 0; }
-@media (max-aspect-ratio: 173/100) {
-  .duo-playing .skill-art { width: 4.7rem; }
-  .duo-playing .skill { gap: .43rem; padding: .43rem; }
-  .duo-playing .bar { gap: .97rem; }
-}
 
 </style>
   <style>
@@ -268,6 +253,7 @@ input { width: 100%; accent-color: var(--lemon); cursor: pointer; }
 #guide p { margin: .6em 0; }
 #guide .muted { margin: .25em 0; }
 .secondary { border: .2rem solid #a2cbff52; border-radius: 1.4rem; height: 6.4rem; width: 100%; background: #142747; }
+#friendsButton { gap: .6em; font-size: 2.6rem; }
 dialog :is(.primary,.secondary) { font-size: 1.12em; height: 3.2em; }
 dialog .primary { margin-top: .65em; }
 #paused .primary { margin: 0 0 .45em; }
@@ -311,10 +297,9 @@ dialog .primary { margin-top: .65em; }
   .hero-face { width: min(11rem,5.8vh); border-radius: 2rem; border-width: .5rem; }
   .trait { font-size: min(3.3rem,2.1vh); line-height: 1.45; }
   .trait .skill-art { display: none; }
-  .modes { padding: .6rem; }
-  .modes button { font-size: 3rem; padding: 1.4rem 0; }
   .primary strong { font-size: 4.7rem; }
   #start { height: 11rem; }
+  #friendsButton { height: 9rem; font-size: 3.6rem; }
   .hint { display: none; }
   #controls { bottom: 3%; }
   .skill { border-radius: 2rem; padding-right: .5rem; width: 17.7rem; gap: .85rem; height: 12rem; }
@@ -331,15 +316,8 @@ dialog .primary { margin-top: .65em; }
   #timing { top: 14%; }
   .steps { transform: scale(1.2); }
   #round { font-size: 3.6rem; margin-bottom: .55rem; }
-  #pauseButton, .duo-playing #pauseButton { bottom: auto; top: 4.3%; right: calc(50% - 4rem); }
+  #pauseButton { bottom: auto; top: 4.3%; right: calc(50% - 4rem); }
   #feedback { bottom: calc(6% + 13rem); font-size: 3.1rem; }
-  .duo-playing #feedback { bottom: calc(6% + 23rem); }
-  .duo-playing #controls { flex-direction: column; gap: 2rem; }
-  .duo-playing .skill { width: 17.2rem; height: 10rem; }
-  .duo-playing .skill .cost { font-size: 2.2rem; }
-  .duo-playing .skill-art { width: 7.4rem; }
-  .duo-playing .skill-name { font-size: 2.95rem; }
-  .duo-playing .skill kbd { font-size: 2.4rem; }
   #calls { top: 20%; font-size: 2.9rem; }
   #calls > div:first-child { top: 22vh; }
   #outcome { top: 33%; }
@@ -356,11 +334,9 @@ dialog .primary { margin-top: .65em; }
   .hero-face { width: 5.8rem; border-radius: 1.25rem; border-width: .25rem; }
   .pick-title h2 { font-size: 3.25rem; }
   #roster { top: 52%; }
-  .duo-playing #feedback { bottom: calc(4% + 23rem); }
   #match { font-size: 2.25rem; }
   #calls { top: 18%; font-size: 2.3rem; }
   #calls > div:first-child { top: 19vh; }
-  .duo-playing #feedback { font-size: 2.5rem; }
   #timing { top: 12.5%; }
   .steps { transform: scale(.91); }
   #round { font-size: 2.75rem; margin-bottom: 0; }
@@ -416,11 +392,8 @@ dialog .primary { margin-top: .65em; }
     <h1><img id="logo" data-src="logo" alt="dumb clap"></h1>
     <div id="roster" aria-label="选择双方英雄"></div>
     <div class="home-actions">
-      <div class="switch modes" role="group" aria-label="选择对战模式">
-        <button data-mode="solo" aria-pressed="true"><svg><use href="#bot"/></svg>人机对战</button>
-        <button data-mode="local" aria-pressed="false"><svg><use href="#pair"/></svg>本地双人</button>
-      </div>
-      <button id="start" class="primary" disabled><svg><use href="#play"/></svg><strong>开始对战</strong><svg><use href="#chevron"/></svg></button>
+      <button id="start" class="primary" disabled><svg><use href="#bot"/></svg><strong>人机练习</strong><svg><use href="#chevron"/></svg></button>
+      <button id="friendsButton" class="secondary"><svg><use href="#pair"/></svg>好友对战</button>
       <div id="startHint" class="hint">正在加载场地…</div>
     </div>
   </section>
@@ -455,8 +428,14 @@ dialog .primary { margin-top: .65em; }
       <p>双方各有 <b>3 点生命</b>。前两拍选招，第三拍同时出招。对手生命归零就赢。</p>
       <div id="explain"></div>
       <p>同级攻击通常互相抵消，照扣能量或次数。只有用防御挡下蜂刺才算格挡。</p>
-      <p class="keys">蓝方 <b>A S D F</b>　红方 <b>H J K L</b>　蜂刺 <b>Q / U</b>　暂停 <b>Esc</b></p>
-      <p class="muted">也可点击选招。没选自动蓄能，能量不足时保留上次有效选择。双人共用键盘。</p>
+      <p class="keys">选招 <b>A S D F</b>　蜂刺 <b>Q</b>　暂停 <b>Esc</b></p>
+      <p class="muted">也可点击选招。没选自动蓄能，能量不足时保留上次有效选择。</p>
+    </div>
+    <div id="friends" hidden>
+      <p>好友房需要在电脑上启动试玩服务。单文件版可离线练习。</p>
+      <p>自己试，双击项目里的 <b>开始试玩.cmd</b>，创建房间后点「打开对手窗口」。</p>
+      <p>和朋友玩，双击 <b>同网好友试玩.cmd</b>，创建房间后点「邀请好友」，让同一网络下的朋友扫码。</p>
+      <p class="muted">启动脚本会自动打开浏览器。游戏期间请保持服务窗口开启。</p>
     </div>
     <div id="settings" hidden>
       <div class="setting">
@@ -592,37 +571,43 @@ dialog .primary { margin-top: .65em; }
   const api = { LIFE, STINGS, heroes, moves, start, costFor, atRisk, canUse, resolve, cpu };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Duel = api;
-})(globalThis);
+})(typeof globalThis==='undefined'?this:globalThis);
 
 // The contrast between the two short claps and the bass hit marks the reveal.
 class AudioKit {
-  constructor(prefs) {
+  constructor(prefs, createContext) {
     this.prefs = prefs;
+    this.createContext = createContext;
   }
   unlock() {
     try {
       if (!this.ctx) {
-        this.ctx = new AudioContext({ latencyHint: 'interactive' });
+        this.ctx = this.createContext ? this.createContext() : new AudioContext({ latencyHint: 'interactive' });
         this.master = this.ctx.createGain();
         const comp = this.ctx.createDynamicsCompressor();
-        this.master.connect(comp).connect(this.ctx.destination);
+        this.master.connect(comp);
+        comp.connect(this.ctx.destination);
         this.volume();
         this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
         const data = this.noise.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1;
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-    } catch { /* All cues are also shown visually. */ }
+      if (this.ctx.state === 'suspended') this.ctx.resume()?.catch?.(() => {});
+    } catch { this.ctx = this.master = null; }
   }
   volume() {
-    if (this.master) this.master.gain.setTargetAtTime(this.prefs.mute ? 0 : this.prefs.volume / 100, this.ctx.currentTime, .008);
+    if (!this.master) return;
+    const level=this.prefs.mute ? 0 : this.prefs.volume / 100;
+    if(this.master.gain.setTargetAtTime) this.master.gain.setTargetAtTime(level,this.ctx.currentTime,.008);
+    else this.master.gain.value=level;
   }
   envelope(node, when, length, peak, attack) {
     const gate = this.ctx.createGain();
     gate.gain.setValueAtTime(.0001, when);
     gate.gain.linearRampToValueAtTime(peak, when + attack);
     gate.gain.exponentialRampToValueAtTime(.0001, when + length);
-    node.connect(gate).connect(this.master);
+    node.connect(gate);
+    gate.connect(this.master);
   }
   tone(hz, endHz, length, peak, delay = 0, type = 'sine') {
     if (!this.ctx || this.prefs.mute) return;
@@ -716,6 +701,7 @@ class AudioKit {
     });
   }
 }
+if (typeof module !== 'undefined') module.exports = AudioKit;
 
 // Each atlas has separate idle, clap/charge, guard and attack illustrations.
 // Rectangles include an anchor and a ground line [left, top, right, bottom, pivot, base].
@@ -746,9 +732,18 @@ const easeOut = n => 1 - Math.pow(1 - clamp01(n), 3);
 const mix = (a, b, amount) => a + (b - a) * amount;
 
 class Arena {
-  constructor(canvas) {
+  constructor(canvas, images) {
     this.canvas = canvas;
     this.c = canvas.getContext('2d');
+    this.embers = Array.from({length: 55}, (_,i) => ({
+      x: Math.random(), y: Math.random(), speed: .022 + Math.random() * .045,
+      phase: i * 2.4, r: .65 + Math.random()*1.8
+    }));
+    // The WeChat and browser preview hosts own the single display canvas.
+    if (images) {
+      this.sheets = images;
+      return;
+    }
     const load = src => {
       const image = new Image();
       image.src = src;
@@ -761,10 +756,6 @@ class Arena {
     };
     this.ready = Promise.all([...Object.values(this.sheets),load(artUrls["citadel"]),
       load(artUrls["glyphs"]),document.getElementById('logo')].map(i=>i.decode()));
-    this.embers = Array.from({length: 55}, (_,i) => ({
-      x: Math.random(), y: Math.random(), speed: .022 + Math.random() * .045,
-      phase: i * 2.4, r: .65 + Math.random()*1.8
-    }));
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
@@ -783,7 +774,14 @@ class Arena {
   ellipse(x, y, rx, ry, color, line = 0) {
     const c = this.c;
     c.beginPath();
-    c.ellipse(x, y, Math.max(0,rx), Math.max(0,ry), 0, 0, TAU);
+    if (c.ellipse) c.ellipse(x, y, Math.max(0,rx), Math.max(0,ry), 0, 0, TAU);
+    else {
+      c.save();
+      c.translate(x,y);
+      c.scale(Math.max(.0001,rx),Math.max(.0001,ry));
+      c.arc(0,0,1,0,TAU);
+      c.restore();
+    }
     if (line) {
       c.strokeStyle = color;
       c.lineWidth = line;
@@ -855,7 +853,9 @@ class Arena {
     c.translate(x,y);
     c.scale(home && !side ? -s : s,s);
     if (dead) c.globalAlpha = 1 - dead*.82;
-    c.drawImage(this.sheets[sheet],left,top,right-left,bottom-top,
+    // The phone build uses smaller copies of the same 1254 px sprite sheets.
+    const image=this.sheets[sheet],ratio=image.width/1254;
+    c.drawImage(image,left*ratio,top*ratio,(right-left)*ratio,(bottom-top)*ratio,
       left-pivot,top-base,right-left,bottom-top);
     c.restore();
   }
@@ -1169,7 +1169,7 @@ class Arena {
     c.fillText(lethal?'K.O.':'−1',tx,ty);
   }
 
-  draw(state,time,p) {
+  draw(state,time,p,background) {
     const {w,h,c} = this;
     if (!w || !h) return;
     const home=state.page==='home';
@@ -1179,6 +1179,7 @@ class Arena {
     const t=(p-.39)/.61;
     const shake=!reduced && impact && t>=0 ? Math.pow(1-t,5)*h*.009 : 0;
     c.clearRect(0,0,w,h);
+    if (background) background();
     c.save();
     if (shake) c.translate(Math.sin(t*83)*shake,Math.cos(t*77)*shake*.68);
     const actors=state.players.map((player,i)=>{
@@ -1186,8 +1187,9 @@ class Arena {
       this.animateActor(a,state,p,time,t);
       return a;
     });
-    for(const actor of actors) this.shadow(actor,reduced?0:time);
+    for(const actor of actors) if(!actor.side || !state.waiting) this.shadow(actor,reduced?0:time);
     for(const actor of [actors[1],actors[0]]) {
+      if(actor.side && state.waiting) continue;
       this.person(actor);
       if (!home) this.aura(actor,state,t,p);
     }
@@ -1196,6 +1198,7 @@ class Arena {
     c.restore();
   }
 }
+if (typeof module !== 'undefined') module.exports = Arena;
 
 'use strict';
 (() => {
@@ -1204,9 +1207,9 @@ class Arena {
   const icon = id => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
   const art = i => '<div class="skill-art m' + i + '"></div>';
   const moveArt = (player,i) => art(i === 3 && player.hero === 'mantis' ? Duel.heroes.mantis.icon : i);
-  const bind = ['ASDFQ', 'HJKLU'];
+  const bind = 'ASDFQ';
   const prefs = {
-    pace: 850, cue: 'clap', mute: false, volume: 65, mode: 'solo', blue: 'queen', red: 'bear',
+    pace: 850, cue: 'clap', mute: false, volume: 65, blue: 'queen', red: 'bear',
     motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full'
   };
   const key = 'dumb-clap-settings-v1';
@@ -1215,7 +1218,7 @@ class Arena {
     if (saved) {
       for (const [k, values] of Object.entries({
         pace: [1100,850,600], cue: ['clap','bell','none'], motion: ['full','reduced'],
-        mode: ['local','solo'], mute: [true,false], blue: Object.keys(Duel.heroes), red: Object.keys(Duel.heroes)
+        mute: [true,false], blue: Object.keys(Duel.heroes), red: Object.keys(Duel.heroes)
       })) if (values.includes(saved[k])) prefs[k] = saved[k];
       if (Number.isFinite(saved.volume)) prefs.volume = Math.max(0,Math.min(100,saved.volume));
     }
@@ -1233,7 +1236,6 @@ class Arena {
   const track = $('.track div');
   const steps = all('.steps b');
   const calls = all('#calls > div');
-  const local = () => prefs.mode === 'local';
   const isPlaying = () => state.page === 'playing';
   let ready = false, panelPage = '', elapsed = 0, lastTime = 0, animationTime = 0;
   let nextPaint = 0, messageTimer, noticeTimer;
@@ -1260,12 +1262,9 @@ class Arena {
     all('[data-pref] button').forEach(btn => {
       btn.setAttribute('aria-pressed', String(prefs[btn.parentElement.dataset.pref]) === btn.value);
     });
-    all('[data-mode]').forEach(btn => btn.setAttribute('aria-pressed', prefs.mode === btn.dataset.mode));
     game.dataset.motion = prefs.motion;
     sound.volume();
-    if (ready) $('#startHint').innerHTML = local()
-      ? '蓝方　A S D F　 ·　 红方　H J K L'
-      : '<kbd>空格</kbd>开始　·　听两拍，同时出招';
+    if (ready) $('#startHint').innerHTML = '<kbd>空格</kbd>开始　·　听两拍，同时出招';
   }
   function toggleSound() {
     sound.unlock();
@@ -1277,13 +1276,13 @@ class Arena {
     sound.click();
   }
 
-  const sideLabel = i => i ? (local() ? 'P2' : 'CPU') : 'P1';
+  const sideLabel = i => i ? 'CPU' : 'P1';
 
   function roster() {
     state.players = newPlayers();
     $('#roster').innerHTML = state.players.map((p,i) => {
       const hero = Duel.heroes[p.hero];
-      const who = i ? (local() ? '红方' : '电脑') : '蓝方';
+      const who = i ? '电脑' : '蓝方';
       const options = Object.entries(Duel.heroes).map(([id,h]) =>
         '<button class="hero-face ' + id + '" data-pick="' + i + '" data-hero="' + id +
         '" aria-pressed="' + (id === p.hero) + '" aria-label="' + who + '选择' + h.name +
@@ -1336,23 +1335,19 @@ class Arena {
   }
 
   function buildBar() {
-    const dual = isPlaying() && local();
-    game.classList.toggle('duo-playing', dual);
-    $('#controls').innerHTML = (dual ? [0,1] : [0]).map(side => {
-      const player = state.players[side];
-      const skills = Duel.moves.map((move, i) => {
-        if (move.id === 'sting' && player.hero !== 'queen') return '';
-        const price = Duel.costFor(player,i);
-        const cost = i === 4 ? '剩 2 次' : price === 0 ? '无消耗' : icon('bolt') + (price < 0 ? '+1' : '−' + price);
-        const hotkey = bind[side][i];
-        const title = move.name + ' (' + hotkey + ') ' + (i === 3 ? '消耗 ' + price + ' 点能量。' : '') + move.text;
-        return '<button class="skill" data-side="' + side + '" data-move="' + i +
-          '" aria-label="' + title + '" title="' + title + '">' + moveArt(player,i) +
-          '<span class="skill-name">' + move.name + '<span class="cost">' + cost + '</span></span>' +
-          '<kbd>' + hotkey + '</kbd></button>';
-      });
-      return '<div class="bar">' + skills.join('') + '</div>';
-    }).join('');
+    const player = state.players[0];
+    const skills = Duel.moves.map((move, i) => {
+      if (move.id === 'sting' && player.hero !== 'queen') return '';
+      const price = Duel.costFor(player,i);
+      const cost = i === 4 ? '剩 2 次' : price === 0 ? '无消耗' : icon('bolt') + (price < 0 ? '+1' : '−' + price);
+      const hotkey = bind[i];
+      const title = move.name + ' (' + hotkey + ') ' + (i === 3 ? '消耗 ' + price + ' 点能量。' : '') + move.text;
+      return '<button class="skill" data-move="' + i +
+        '" aria-label="' + title + '" title="' + title + '">' + moveArt(player,i) +
+        '<span class="skill-name">' + move.name + '<span class="cost">' + cost + '</span></span>' +
+        '<kbd>' + hotkey + '</kbd></button>';
+    });
+    $('#controls').innerHTML = '<div class="bar">' + skills.join('') + '</div>';
   }
   function status(text) {
     $('#feedback').innerHTML = text ? '<span class="callout">' + text + '</span>' : '';
@@ -1364,11 +1359,11 @@ class Arena {
     const players = state.players;
     const choices = revealing ? state.queued : state.chosen;
     all('.skill').forEach(el => {
-      const side = Number(el.dataset.side), action = Number(el.dataset.move);
-      el.classList.toggle('locked',!Duel.canUse(players[side], action));
-      el.classList.toggle('selected',!local() && action === choices[side]);
+      const action = Number(el.dataset.move);
+      el.classList.toggle('locked',!Duel.canUse(players[0], action));
+      el.classList.toggle('selected',action === choices[0]);
       if (action === 4) {
-        const queen = players[side];
+        const queen = players[0];
         const remaining = queen.stings ? '剩 ' + queen.stings + ' 次' : '已用完';
         el.querySelector('.cost').textContent = remaining;
         el.classList.toggle('risk', Duel.atRisk(queen));
@@ -1378,14 +1373,7 @@ class Arena {
     });
     if (state.result?.winner >= 0) return status('');
     const danger = Duel.atRisk(players[0]);
-    if (local()) {
-      if (!revealing) calls.forEach((el,i) => {
-        el.innerHTML = '<span>' + (choices[i] === null ? '选招中' : '已选好 ✓') + '</span>';
-      });
-      const riskySide = players.findIndex(Duel.atRisk);
-      status(riskySide >= 0 ? '<em>' + (riskySide === 0 ? '蓝方' : '红方') +
-        '蜂刺再被防住将中毒身亡</em>' : revealing ? '可以预选下一招' : '出招前可改选　·　未选自动蓄能');
-    } else if (choices[0] !== null) {
+    if (choices[0] !== null) {
       status((revealing ? '下轮' : '已选') + '　<em>' + Duel.moves[choices[0]].name + '</em>' +
         (danger && choices[0] === 4 ? '　·　再被挡会中毒身亡' : revealing ? '' : '　·　出招前可改选'));
     } else {
@@ -1393,39 +1381,33 @@ class Arena {
         revealing ? '可以预选下一招' : '按键或点击选招　·　未选自动蓄能');
     }
   }
-  function choose(side,i) {
-    if (!isPlaying() || panel.open || (side && !local()) || state.result?.winner >= 0) return;
+  function choose(i) {
+    if (!isPlaying() || panel.open || state.result?.winner >= 0) return;
     sync(performance.now());
     if (!isPlaying() || state.result?.winner >= 0) return;
     const after = state.beat === 2;
     const players = state.players;
-    if (!Duel.canUse(players[side],i)) {
+    if (!Duel.canUse(players[0],i)) {
       if (i === 4) {
-        if (players[side].hero === 'queen' && !local()) {
+        if (players[0].hero === 'queen') {
           status('蜂刺已用完');
           clearTimeout(messageTimer);
           messageTimer = setTimeout(reflectChoice,650);
         }
         return;
       }
-      if (!local()) {
-        const el = all('.skill')[i];
-        el.classList.remove('error');
-        void el.offsetWidth;
-        el.classList.add('error');
-        sound.tone(136,88,.15,.25);
-        status('能量不足　·　还差 <em>' + (Duel.costFor(players[side],i) - players[side].energy) + '</em> 点');
-        clearTimeout(messageTimer);
-        messageTimer = setTimeout(reflectChoice,650);
-      } else {
-        status((side ? '红方' : '蓝方') + '能量不足，保留原选择');
-        clearTimeout(messageTimer);
-        messageTimer = setTimeout(reflectChoice,550);
-      }
+      const el = all('.skill')[i];
+      el.classList.remove('error');
+      void el.offsetWidth;
+      el.classList.add('error');
+      sound.tone(136,88,.15,.25);
+      status('能量不足　·　还差 <em>' + (Duel.costFor(players[0],i) - players[0].energy) + '</em> 点');
+      clearTimeout(messageTimer);
+      messageTimer = setTimeout(reflectChoice,650);
       return;
     }
-    (after ? state.queued : state.chosen)[side] = i;
-    if (!local()) sound.click();
+    (after ? state.queued : state.chosen)[0] = i;
+    sound.click();
     reflectChoice();
   }
 
@@ -1439,7 +1421,7 @@ class Arena {
       state.result = null;
       state.chosen = state.queued;
       state.queued = [null,null];
-      if (!local()) state.chosen[1] = Duel.cpu(state.players, state.past);
+      state.chosen[1] = Duel.cpu(state.players, state.past);
       $('#round').textContent = '第 ' + String(state.round).padStart(2,'0') + ' 回合';
       $('#outcome').textContent = '';
       calls.forEach(el => el.textContent = '');
@@ -1540,10 +1522,10 @@ class Arena {
   function finish() {
     const { winner, used } = state.result;
     setPage('end');
-    const won = local() || !winner;
+    const won = !winner;
     sound.finish(won);
-    $('#winLabel').textContent = local() ? 'KNOCKOUT' : won ? 'VICTORY' : 'DEFEAT';
-    $('#winner').textContent = local() ? (winner === 0 ? '蓝方获胜' : '红方获胜') : (won ? '你赢了！' : '惜败！');
+    $('#winLabel').textContent = won ? 'VICTORY' : 'DEFEAT';
+    $('#winner').textContent = won ? '你赢了！' : '惜败！';
     $('#score').textContent = '第 ' + state.round + ' 回合　·　剩余生命　' + state.players[0].life + '  :  ' + state.players[1].life;
     const reason = state.result.kind === 'poison' ? '两次蜂刺都被防住，蜂王中毒身亡' :
       state.result.kind === 'advantage' ? '熊战士强攻，同级对撞获胜' : '最后一招';
@@ -1553,7 +1535,6 @@ class Arena {
   function goHome() {
     if (panel.open) panel.close();
     setPage('home');
-    game.classList.remove('duo-playing');
     roster();
     elapsed = 0;
     animationTime = 0;
@@ -1562,7 +1543,7 @@ class Arena {
 
   function openPanel(page) {
     panelPage = page;
-    const titles = {guide:'玩法说明',settings:'游戏设置',paused:'已暂停'};
+    const titles = {guide:'玩法说明',friends:'好友对战',settings:'游戏设置',paused:'已暂停'};
     $('#panelTitle').textContent = titles[page];
     Object.keys(titles).forEach(id => $('#' + id).hidden = id !== page);
     $('#done').hidden = page === 'paused';
@@ -1588,14 +1569,7 @@ class Arena {
     '<div>' + art(m.icon) + '<strong>' + m.name + '</strong><span>' + m.text + '</span></div>').join('');
   $('#start').onclick = $('#again').onclick = start;
   all('[data-home]').forEach(b => b.onclick = goHome);
-  all('[data-mode]').forEach(btn => btn.onclick = () => {
-    sound.unlock();
-    prefs.mode = btn.dataset.mode;
-    applyPrefs();
-    roster();
-    sound.click();
-    btn.blur();
-  });
+  $('#friendsButton').onclick = () => openPanel('friends');
   $('#guideButton').onclick = () => openPanel('guide');
   $('#configButton').onclick = () => openPanel('settings');
   $('#pauseButton').onclick = () => openPanel('paused');
@@ -1638,7 +1612,7 @@ class Arena {
     const b = e.target.closest('.skill');
     if (!b) return;
     if (state.page === 'home') return openPanel('guide');
-    choose(Number(b.dataset.side), Number(b.dataset.move));
+    choose(Number(b.dataset.move));
     b.blur();
   });
   document.addEventListener('keydown', e => {
@@ -1667,13 +1641,10 @@ class Arena {
       return;
     }
     if (!isPlaying() || !e.code.startsWith('Key')) return;
-    for (let i=0; i<(local() ? 2 : 1); i++) {
-      const action = bind[i].indexOf(e.code.slice(3));
-      if (action < 0) continue;
-      e.preventDefault();
-      choose(i,action);
-      return;
-    }
+    const action = bind.indexOf(e.code.slice(3));
+    if (action < 0) return;
+    e.preventDefault();
+    choose(action);
   });
   function autoPause() {
     if (isPlaying() && !panel.open) openPanel('paused');

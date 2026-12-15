@@ -92,4 +92,4 @@
   const api = { LIFE, STINGS, heroes, moves, start, costFor, atRisk, canUse, resolve, cpu };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Duel = api;
-})(globalThis);
+})(typeof globalThis==='undefined'?this:globalThis);

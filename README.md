@@ -1,14 +1,28 @@
 # dumb clap
 
-**[在线试玩](https://xiangruim0925-gif.github.io/dumb-clap/)** · [下载单文件版](https://github.com/xiangruim0925-gif/dumb-clap/raw/refs/heads/main/dumb%20clap.html) · [螳螂对熊战士 · 30 秒](https://xiangruim0925-gif.github.io/dumb-clap/docs/mantis.mp4) · [蜂王对熊战士 · 22 秒](https://xiangruim0925-gif.github.io/dumb-clap/docs/heroes.mp4)
+和朋友各选一位英雄，听两拍，第三拍同时出招。保留人机练习，双人对战改为两个设备各自操作。
 
-把小时候拍两下手再出招的游戏搬到了电脑上。前两拍选招，第三拍同时亮招。可以和电脑对战，也可以两个人共用一台电脑。暂不支持远程联机。
+## 好友试玩
+
+| 场景 | 启动方式 |
+| --- | --- |
+| 微信小游戏 | 两人用不同微信打开同一个获准试玩的版本。进入「好友对战」，一人建房，另一人用六位房号加入。 |
+| 自己先试 | 双击 [开始试玩.cmd](开始试玩.cmd)，选择人机练习。也可创建好友房后点「打开对手窗口」。 |
+| 同一 Wi-Fi 的两个人 | 房主双击 [同网好友试玩.cmd](同网好友试玩.cmd)，创建房间，点「邀请好友」。朋友用手机浏览器扫二维码就能加入。 |
+| 单人离线版 | 用 Chrome 或 Edge 打开 [dumb clap.html](dumb%20clap.html)，可调节人机节奏、提示音和音量。 |
+
+微信云房和浏览器局域网房的房号不能互通。微信云房无需两人连接同一 Wi-Fi。Windows 浏览器试玩服务需要 Node.js 18 或更新版本，请在可信网络使用并保持服务窗口打开，关闭后内存中的房间消失。详见[试玩说明](试玩说明.txt)。
+
+- 双方各自选人并准备，倒数 3 秒后开始。好友房第一、二拍各 1.5 秒，可以改选。
+- 如果两人都已选招，第二拍结束就亮招。否则锁定已选招式，最多再等 3 秒，另一方补选后立刻亮招。超时自动蓄能。
+- 对战期间在同一窗口刷新可恢复席位，回合计时继续。连续失联 15 秒判负。结算后可以换英雄再战。
+- 双方都在自己的屏幕左下角，手机点技能，电脑使用同一套快捷键。服务器只在结算时公开双方出招。
 
 ![螳螂战士向熊战士的护盾挥出双镰](docs/mantis-duel.png)
 
 ## 选择英雄
 
-点击主菜单左侧头像选自己的英雄，右侧头像选电脑或第二位玩家的英雄。双方可以选同一个英雄。开局每人 3 点生命，能量为 0。
+点左侧头像选自己。人机模式可以点右侧头像指定电脑的英雄。开局每人 3 点生命、0 点能量。
 
 **螳螂战士**靠「双镰」把每次破防的消耗降到 2 点。蓄能两次就能出招，中间可以穿插防御。攒到 4 点就能连打两次破防。双镰和其他英雄的破防同级，遇到熊战士同时破防，熊战士获胜。
 
@@ -16,35 +30,27 @@
 
 **熊战士**在同级攻击对撞时发动强攻，扣对手 1 点生命。普攻对蜂刺、普攻对普攻、破防对破防都能触发。强攻无法让普攻击败破防。两只熊的同级攻击互相抵消。
 
-## 怎么玩
+## 出招
 
-按空格开始。前两拍可以改选，最后一次有效选择生效。未选招时自动蓄能。出招动画期间可以提前选下一招。
+| 按键 | 技能 | 效果 |
+| --- | --- | --- |
+| A | 蓄能 | 获得 1 点能量，无上限。被击中也能蓄能。 |
+| S | 防御 | 挡住普攻和蜂刺，可连续使用。 |
+| D | 攻击 | 消耗 1 点能量，命中扣 1 点生命。 |
+| F | 破防 | 螳螂消耗 2 点能量，其他英雄消耗 3 点。击穿防御，压过普攻和蜂刺，命中扣 1 点生命。 |
+| Q | 蜂刺 | 蜂王专属，每局可用两次，威力与普攻相同。 |
 
-| 蓝方 | 红方 | 招式 | 效果 |
-| --- | --- | --- | --- |
-| A | H | 蓄能 | 能量加 1，可无限积攒。被击中也能蓄能。 |
-| S | J | 防御 | 挡住普攻和蜂刺，可连续使用。 |
-| D | K | 攻击 | 消耗 1 点能量，命中扣 1 点生命。 |
-| F | L | 破防 | 螳螂消耗 2 点能量，其他英雄消耗 3 点。击穿防御，压过普攻和蜂刺，命中扣 1 点生命。 |
-| Q | U | 蜂刺 | 仅蜂王可用，每局两次，威力与普攻相同。 |
+## 微信小游戏工程
 
-同级攻击通常会互相抵消，能量和蜂刺次数照扣。血条下的数字是能量总数，格子亮满表示可以破防。螳螂有两格，其他英雄有三格，亮满后仍能继续蓄能。电脑会在第一拍前根据公开状态和历史招式做出选择。
+[wechat](wechat) 目录包含微信开发者工具工程。浏览器试玩与小游戏共用 [游戏逻辑](src/mini.js)、[画面及触控布局](src/mini-view.js)、[场景](src/arena.js) 和[战斗规则](src/duel.js)。
 
-按 Esc 或空格暂停，按 M 切换声音。齿轮菜单可以切换拍手、钟声或仅画面，也可以调速度、音量和画面晃动。想离线玩，下载 `dumb clap.html` 后用 Chrome 或 Edge 打开即可。
+从仓库重新构建时，先让 Node.js 能加载 `sharp`，然后运行 `node scripts/wechat.cjs`。脚本把十张图片压缩为 PNG 和 JPEG，嵌入微信客户端，并拷贝共享源码。导入 [wechat/project.config.json](wechat/project.config.json) 所在目录。未提供本机配置时使用游客模式，模拟器可连接电脑上的 `node scripts/play.cjs`，与本机浏览器配对。
 
-![选人画面](docs/roster.png)
+配置小游戏 AppID 和关联的云环境后，模拟器和手机都使用 [friendRoom 云函数](wechat/cloudfunctions/friendRoom/index.js)。可在「工具 → 多账号调试」里选择一个内置虚拟测试号验证双端对战。详见[微信好友体验版接入与验证](docs/wechat.md)。
 
-## 继续修改
+## 开发与验证
 
-- [src/duel.js](src/duel.js) 管理三位英雄、技能、胜负判定和电脑策略。
-- [src/game.js](src/game.js) 管理选人、节拍、输入、暂停和结算。
-- [src/arena.js](src/arena.js) 绘制正背面动作、粒子、护盾、双镰、蜂刺和反噬。
-- [src/audio.js](src/audio.js) 合成拍手、钟声与战斗音效。
-- [src/style.css](src/style.css) 和 [src/panels.css](src/panels.css) 控制界面与不同屏幕的布局。
-- [螳螂战士美术与提示词](docs/mantis.md) 和[蜂王、熊战士与场地](docs/heroes.md) 记录角色与技能图标的制作方式。
-
-修改源文件后直接打开 [index.html](index.html) 检查效果。运行 `node scripts/build.cjs` 重建单文件版。打包用到 Node.js，玩游戏无需安装。
-
-运行 `node --test tests/duel.test.js tests/heroes.test.js` 检查对战规则。装有 Playwright 和 Chrome 时，可运行 `node tests/browser.cjs "dumb clap.html"` 检查离线版完整流程。
-
-[下载最初的无英雄版本](https://github.com/xiangruim0925-gif/dumb-clap/raw/11407de1b41583740aa793c4e6abff7c2b1826c2/dumb%20clap.html)
+- [src/room.js](src/room.js) 管理房间、选招期限、结果与重连。[scripts/play.cjs](scripts/play.cjs) 默认只监听本机 8736 端口，加上 `--lan` 时使用 8737 端口，同时监听本机与一个局域网地址。二维码采用本地打包的 [uqr 0.1.3](scripts/vendor/uqr.LICENSE)。
+- 用 `node scripts/build.cjs` 重新生成独立的单人版。美术详见[螳螂战士](docs/mantis.md)和[蜂王、熊战士与场地](docs/heroes.md)。
+- 构建微信工程后，用 `node --test tests/duel.test.js tests/heroes.test.js tests/rooms.test.js tests/cloud.test.js` 运行规则、房间和模拟云端测试。
+- 具备 Playwright 和 Chrome 时，运行 `node tests/friends.cjs` 检查双窗口对战，`node tests/browser.cjs "dumb clap.html"` 检查离线版，`node tests/wechat.cjs` 检查微信入口的浏览器模拟环境。模拟测试不覆盖真实微信客户端与云服务。

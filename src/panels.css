@@ -32,6 +32,7 @@ input { width: 100%; accent-color: var(--lemon); cursor: pointer; }
 #guide p { margin: .6em 0; }
 #guide .muted { margin: .25em 0; }
 .secondary { border: .2rem solid #a2cbff52; border-radius: 1.4rem; height: 6.4rem; width: 100%; background: #142747; }
+#friendsButton { gap: .6em; font-size: 2.6rem; }
 dialog :is(.primary,.secondary) { font-size: 1.12em; height: 3.2em; }
 dialog .primary { margin-top: .65em; }
 #paused .primary { margin: 0 0 .45em; }
@@ -75,10 +76,9 @@ dialog .primary { margin-top: .65em; }
   .hero-face { width: min(11rem,5.8vh); border-radius: 2rem; border-width: .5rem; }
   .trait { font-size: min(3.3rem,2.1vh); line-height: 1.45; }
   .trait .skill-art { display: none; }
-  .modes { padding: .6rem; }
-  .modes button { font-size: 3rem; padding: 1.4rem 0; }
   .primary strong { font-size: 4.7rem; }
   #start { height: 11rem; }
+  #friendsButton { height: 9rem; font-size: 3.6rem; }
   .hint { display: none; }
   #controls { bottom: 3%; }
   .skill { border-radius: 2rem; padding-right: .5rem; width: 17.7rem; gap: .85rem; height: 12rem; }
@@ -95,15 +95,8 @@ dialog .primary { margin-top: .65em; }
   #timing { top: 14%; }
   .steps { transform: scale(1.2); }
   #round { font-size: 3.6rem; margin-bottom: .55rem; }
-  #pauseButton, .duo-playing #pauseButton { bottom: auto; top: 4.3%; right: calc(50% - 4rem); }
+  #pauseButton { bottom: auto; top: 4.3%; right: calc(50% - 4rem); }
   #feedback { bottom: calc(6% + 13rem); font-size: 3.1rem; }
-  .duo-playing #feedback { bottom: calc(6% + 23rem); }
-  .duo-playing #controls { flex-direction: column; gap: 2rem; }
-  .duo-playing .skill { width: 17.2rem; height: 10rem; }
-  .duo-playing .skill .cost { font-size: 2.2rem; }
-  .duo-playing .skill-art { width: 7.4rem; }
-  .duo-playing .skill-name { font-size: 2.95rem; }
-  .duo-playing .skill kbd { font-size: 2.4rem; }
   #calls { top: 20%; font-size: 2.9rem; }
   #calls > div:first-child { top: 22vh; }
   #outcome { top: 33%; }
@@ -120,11 +113,9 @@ dialog .primary { margin-top: .65em; }
   .hero-face { width: 5.8rem; border-radius: 1.25rem; border-width: .25rem; }
   .pick-title h2 { font-size: 3.25rem; }
   #roster { top: 52%; }
-  .duo-playing #feedback { bottom: calc(4% + 23rem); }
   #match { font-size: 2.25rem; }
   #calls { top: 18%; font-size: 2.3rem; }
   #calls > div:first-child { top: 19vh; }
-  .duo-playing #feedback { font-size: 2.5rem; }
   #timing { top: 12.5%; }
   .steps { transform: scale(.91); }
   #round { font-size: 2.75rem; margin-bottom: 0; }

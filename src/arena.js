@@ -27,9 +27,18 @@ const easeOut = n => 1 - Math.pow(1 - clamp01(n), 3);
 const mix = (a, b, amount) => a + (b - a) * amount;
 
 class Arena {
-  constructor(canvas) {
+  constructor(canvas, images) {
     this.canvas = canvas;
     this.c = canvas.getContext('2d');
+    this.embers = Array.from({length: 55}, (_,i) => ({
+      x: Math.random(), y: Math.random(), speed: .022 + Math.random() * .045,
+      phase: i * 2.4, r: .65 + Math.random()*1.8
+    }));
+    // The WeChat and browser preview hosts own the single display canvas.
+    if (images) {
+      this.sheets = images;
+      return;
+    }
     const load = src => {
       const image = new Image();
       image.src = src;
@@ -42,10 +51,6 @@ class Arena {
     };
     this.ready = Promise.all([...Object.values(this.sheets),load('assets/citadel.png'),
       load('assets/glyphs.png'),document.getElementById('logo')].map(i=>i.decode()));
-    this.embers = Array.from({length: 55}, (_,i) => ({
-      x: Math.random(), y: Math.random(), speed: .022 + Math.random() * .045,
-      phase: i * 2.4, r: .65 + Math.random()*1.8
-    }));
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
@@ -64,7 +69,14 @@ class Arena {
   ellipse(x, y, rx, ry, color, line = 0) {
     const c = this.c;
     c.beginPath();
-    c.ellipse(x, y, Math.max(0,rx), Math.max(0,ry), 0, 0, TAU);
+    if (c.ellipse) c.ellipse(x, y, Math.max(0,rx), Math.max(0,ry), 0, 0, TAU);
+    else {
+      c.save();
+      c.translate(x,y);
+      c.scale(Math.max(.0001,rx),Math.max(.0001,ry));
+      c.arc(0,0,1,0,TAU);
+      c.restore();
+    }
     if (line) {
       c.strokeStyle = color;
       c.lineWidth = line;
@@ -136,7 +148,9 @@ class Arena {
     c.translate(x,y);
     c.scale(home && !side ? -s : s,s);
     if (dead) c.globalAlpha = 1 - dead*.82;
-    c.drawImage(this.sheets[sheet],left,top,right-left,bottom-top,
+    // The phone build uses smaller copies of the same 1254 px sprite sheets.
+    const image=this.sheets[sheet],ratio=image.width/1254;
+    c.drawImage(image,left*ratio,top*ratio,(right-left)*ratio,(bottom-top)*ratio,
       left-pivot,top-base,right-left,bottom-top);
     c.restore();
   }
@@ -450,7 +464,7 @@ class Arena {
     c.fillText(lethal?'K.O.':'−1',tx,ty);
   }
 
-  draw(state,time,p) {
+  draw(state,time,p,background) {
     const {w,h,c} = this;
     if (!w || !h) return;
     const home=state.page==='home';
@@ -460,6 +474,7 @@ class Arena {
     const t=(p-.39)/.61;
     const shake=!reduced && impact && t>=0 ? Math.pow(1-t,5)*h*.009 : 0;
     c.clearRect(0,0,w,h);
+    if (background) background();
     c.save();
     if (shake) c.translate(Math.sin(t*83)*shake,Math.cos(t*77)*shake*.68);
     const actors=state.players.map((player,i)=>{
@@ -467,8 +482,9 @@ class Arena {
       this.animateActor(a,state,p,time,t);
       return a;
     });
-    for(const actor of actors) this.shadow(actor,reduced?0:time);
+    for(const actor of actors) if(!actor.side || !state.waiting) this.shadow(actor,reduced?0:time);
     for(const actor of [actors[1],actors[0]]) {
+      if(actor.side && state.waiting) continue;
       this.person(actor);
       if (!home) this.aura(actor,state,t,p);
     }
@@ -477,3 +493,4 @@ class Arena {
     c.restore();
   }
 }
+if (typeof module !== 'undefined') module.exports = Arena;

@@ -5,9 +5,9 @@
   const icon = id => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>';
   const art = i => '<div class="skill-art m' + i + '"></div>';
   const moveArt = (player,i) => art(i === 3 && player.hero === 'mantis' ? Duel.heroes.mantis.icon : i);
-  const bind = ['ASDFQ', 'HJKLU'];
+  const bind = 'ASDFQ';
   const prefs = {
-    pace: 850, cue: 'clap', mute: false, volume: 65, mode: 'solo', blue: 'queen', red: 'bear',
+    pace: 850, cue: 'clap', mute: false, volume: 65, blue: 'queen', red: 'bear',
     motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full'
   };
   const key = 'dumb-clap-settings-v1';
@@ -16,7 +16,7 @@
     if (saved) {
       for (const [k, values] of Object.entries({
         pace: [1100,850,600], cue: ['clap','bell','none'], motion: ['full','reduced'],
-        mode: ['local','solo'], mute: [true,false], blue: Object.keys(Duel.heroes), red: Object.keys(Duel.heroes)
+        mute: [true,false], blue: Object.keys(Duel.heroes), red: Object.keys(Duel.heroes)
       })) if (values.includes(saved[k])) prefs[k] = saved[k];
       if (Number.isFinite(saved.volume)) prefs.volume = Math.max(0,Math.min(100,saved.volume));
     }
@@ -34,7 +34,6 @@
   const track = $('.track div');
   const steps = all('.steps b');
   const calls = all('#calls > div');
-  const local = () => prefs.mode === 'local';
   const isPlaying = () => state.page === 'playing';
   let ready = false, panelPage = '', elapsed = 0, lastTime = 0, animationTime = 0;
   let nextPaint = 0, messageTimer, noticeTimer;
@@ -61,12 +60,9 @@
     all('[data-pref] button').forEach(btn => {
       btn.setAttribute('aria-pressed', String(prefs[btn.parentElement.dataset.pref]) === btn.value);
     });
-    all('[data-mode]').forEach(btn => btn.setAttribute('aria-pressed', prefs.mode === btn.dataset.mode));
     game.dataset.motion = prefs.motion;
     sound.volume();
-    if (ready) $('#startHint').innerHTML = local()
-      ? '蓝方　A S D F　 ·　 红方　H J K L'
-      : '<kbd>空格</kbd>开始　·　听两拍，同时出招';
+    if (ready) $('#startHint').innerHTML = '<kbd>空格</kbd>开始　·　听两拍，同时出招';
   }
   function toggleSound() {
     sound.unlock();
@@ -78,13 +74,13 @@
     sound.click();
   }
 
-  const sideLabel = i => i ? (local() ? 'P2' : 'CPU') : 'P1';
+  const sideLabel = i => i ? 'CPU' : 'P1';
 
   function roster() {
     state.players = newPlayers();
     $('#roster').innerHTML = state.players.map((p,i) => {
       const hero = Duel.heroes[p.hero];
-      const who = i ? (local() ? '红方' : '电脑') : '蓝方';
+      const who = i ? '电脑' : '蓝方';
       const options = Object.entries(Duel.heroes).map(([id,h]) =>
         '<button class="hero-face ' + id + '" data-pick="' + i + '" data-hero="' + id +
         '" aria-pressed="' + (id === p.hero) + '" aria-label="' + who + '选择' + h.name +
@@ -137,23 +133,19 @@
   }
 
   function buildBar() {
-    const dual = isPlaying() && local();
-    game.classList.toggle('duo-playing', dual);
-    $('#controls').innerHTML = (dual ? [0,1] : [0]).map(side => {
-      const player = state.players[side];
-      const skills = Duel.moves.map((move, i) => {
-        if (move.id === 'sting' && player.hero !== 'queen') return '';
-        const price = Duel.costFor(player,i);
-        const cost = i === 4 ? '剩 2 次' : price === 0 ? '无消耗' : icon('bolt') + (price < 0 ? '+1' : '−' + price);
-        const hotkey = bind[side][i];
-        const title = move.name + ' (' + hotkey + ') ' + (i === 3 ? '消耗 ' + price + ' 点能量。' : '') + move.text;
-        return '<button class="skill" data-side="' + side + '" data-move="' + i +
-          '" aria-label="' + title + '" title="' + title + '">' + moveArt(player,i) +
-          '<span class="skill-name">' + move.name + '<span class="cost">' + cost + '</span></span>' +
-          '<kbd>' + hotkey + '</kbd></button>';
-      });
-      return '<div class="bar">' + skills.join('') + '</div>';
-    }).join('');
+    const player = state.players[0];
+    const skills = Duel.moves.map((move, i) => {
+      if (move.id === 'sting' && player.hero !== 'queen') return '';
+      const price = Duel.costFor(player,i);
+      const cost = i === 4 ? '剩 2 次' : price === 0 ? '无消耗' : icon('bolt') + (price < 0 ? '+1' : '−' + price);
+      const hotkey = bind[i];
+      const title = move.name + ' (' + hotkey + ') ' + (i === 3 ? '消耗 ' + price + ' 点能量。' : '') + move.text;
+      return '<button class="skill" data-move="' + i +
+        '" aria-label="' + title + '" title="' + title + '">' + moveArt(player,i) +
+        '<span class="skill-name">' + move.name + '<span class="cost">' + cost + '</span></span>' +
+        '<kbd>' + hotkey + '</kbd></button>';
+    });
+    $('#controls').innerHTML = '<div class="bar">' + skills.join('') + '</div>';
   }
   function status(text) {
     $('#feedback').innerHTML = text ? '<span class="callout">' + text + '</span>' : '';
@@ -165,11 +157,11 @@
     const players = state.players;
     const choices = revealing ? state.queued : state.chosen;
     all('.skill').forEach(el => {
-      const side = Number(el.dataset.side), action = Number(el.dataset.move);
-      el.classList.toggle('locked',!Duel.canUse(players[side], action));
-      el.classList.toggle('selected',!local() && action === choices[side]);
+      const action = Number(el.dataset.move);
+      el.classList.toggle('locked',!Duel.canUse(players[0], action));
+      el.classList.toggle('selected',action === choices[0]);
       if (action === 4) {
-        const queen = players[side];
+        const queen = players[0];
         const remaining = queen.stings ? '剩 ' + queen.stings + ' 次' : '已用完';
         el.querySelector('.cost').textContent = remaining;
         el.classList.toggle('risk', Duel.atRisk(queen));
@@ -179,14 +171,7 @@
     });
     if (state.result?.winner >= 0) return status('');
     const danger = Duel.atRisk(players[0]);
-    if (local()) {
-      if (!revealing) calls.forEach((el,i) => {
-        el.innerHTML = '<span>' + (choices[i] === null ? '选招中' : '已选好 ✓') + '</span>';
-      });
-      const riskySide = players.findIndex(Duel.atRisk);
-      status(riskySide >= 0 ? '<em>' + (riskySide === 0 ? '蓝方' : '红方') +
-        '蜂刺再被防住将中毒身亡</em>' : revealing ? '可以预选下一招' : '出招前可改选　·　未选自动蓄能');
-    } else if (choices[0] !== null) {
+    if (choices[0] !== null) {
       status((revealing ? '下轮' : '已选') + '　<em>' + Duel.moves[choices[0]].name + '</em>' +
         (danger && choices[0] === 4 ? '　·　再被挡会中毒身亡' : revealing ? '' : '　·　出招前可改选'));
     } else {
@@ -194,39 +179,33 @@
         revealing ? '可以预选下一招' : '按键或点击选招　·　未选自动蓄能');
     }
   }
-  function choose(side,i) {
-    if (!isPlaying() || panel.open || (side && !local()) || state.result?.winner >= 0) return;
+  function choose(i) {
+    if (!isPlaying() || panel.open || state.result?.winner >= 0) return;
     sync(performance.now());
     if (!isPlaying() || state.result?.winner >= 0) return;
     const after = state.beat === 2;
     const players = state.players;
-    if (!Duel.canUse(players[side],i)) {
+    if (!Duel.canUse(players[0],i)) {
       if (i === 4) {
-        if (players[side].hero === 'queen' && !local()) {
+        if (players[0].hero === 'queen') {
           status('蜂刺已用完');
           clearTimeout(messageTimer);
           messageTimer = setTimeout(reflectChoice,650);
         }
         return;
       }
-      if (!local()) {
-        const el = all('.skill')[i];
-        el.classList.remove('error');
-        void el.offsetWidth;
-        el.classList.add('error');
-        sound.tone(136,88,.15,.25);
-        status('能量不足　·　还差 <em>' + (Duel.costFor(players[side],i) - players[side].energy) + '</em> 点');
-        clearTimeout(messageTimer);
-        messageTimer = setTimeout(reflectChoice,650);
-      } else {
-        status((side ? '红方' : '蓝方') + '能量不足，保留原选择');
-        clearTimeout(messageTimer);
-        messageTimer = setTimeout(reflectChoice,550);
-      }
+      const el = all('.skill')[i];
+      el.classList.remove('error');
+      void el.offsetWidth;
+      el.classList.add('error');
+      sound.tone(136,88,.15,.25);
+      status('能量不足　·　还差 <em>' + (Duel.costFor(players[0],i) - players[0].energy) + '</em> 点');
+      clearTimeout(messageTimer);
+      messageTimer = setTimeout(reflectChoice,650);
       return;
     }
-    (after ? state.queued : state.chosen)[side] = i;
-    if (!local()) sound.click();
+    (after ? state.queued : state.chosen)[0] = i;
+    sound.click();
     reflectChoice();
   }
 
@@ -240,7 +219,7 @@
       state.result = null;
       state.chosen = state.queued;
       state.queued = [null,null];
-      if (!local()) state.chosen[1] = Duel.cpu(state.players, state.past);
+      state.chosen[1] = Duel.cpu(state.players, state.past);
       $('#round').textContent = '第 ' + String(state.round).padStart(2,'0') + ' 回合';
       $('#outcome').textContent = '';
       calls.forEach(el => el.textContent = '');
@@ -341,10 +320,10 @@
   function finish() {
     const { winner, used } = state.result;
     setPage('end');
-    const won = local() || !winner;
+    const won = !winner;
     sound.finish(won);
-    $('#winLabel').textContent = local() ? 'KNOCKOUT' : won ? 'VICTORY' : 'DEFEAT';
-    $('#winner').textContent = local() ? (winner === 0 ? '蓝方获胜' : '红方获胜') : (won ? '你赢了！' : '惜败！');
+    $('#winLabel').textContent = won ? 'VICTORY' : 'DEFEAT';
+    $('#winner').textContent = won ? '你赢了！' : '惜败！';
     $('#score').textContent = '第 ' + state.round + ' 回合　·　剩余生命　' + state.players[0].life + '  :  ' + state.players[1].life;
     const reason = state.result.kind === 'poison' ? '两次蜂刺都被防住，蜂王中毒身亡' :
       state.result.kind === 'advantage' ? '熊战士强攻，同级对撞获胜' : '最后一招';
@@ -354,7 +333,6 @@
   function goHome() {
     if (panel.open) panel.close();
     setPage('home');
-    game.classList.remove('duo-playing');
     roster();
     elapsed = 0;
     animationTime = 0;
@@ -363,7 +341,7 @@
 
   function openPanel(page) {
     panelPage = page;
-    const titles = {guide:'玩法说明',settings:'游戏设置',paused:'已暂停'};
+    const titles = {guide:'玩法说明',friends:'好友对战',settings:'游戏设置',paused:'已暂停'};
     $('#panelTitle').textContent = titles[page];
     Object.keys(titles).forEach(id => $('#' + id).hidden = id !== page);
     $('#done').hidden = page === 'paused';
@@ -389,14 +367,7 @@
     '<div>' + art(m.icon) + '<strong>' + m.name + '</strong><span>' + m.text + '</span></div>').join('');
   $('#start').onclick = $('#again').onclick = start;
   all('[data-home]').forEach(b => b.onclick = goHome);
-  all('[data-mode]').forEach(btn => btn.onclick = () => {
-    sound.unlock();
-    prefs.mode = btn.dataset.mode;
-    applyPrefs();
-    roster();
-    sound.click();
-    btn.blur();
-  });
+  $('#friendsButton').onclick = () => openPanel('friends');
   $('#guideButton').onclick = () => openPanel('guide');
   $('#configButton').onclick = () => openPanel('settings');
   $('#pauseButton').onclick = () => openPanel('paused');
@@ -439,7 +410,7 @@
     const b = e.target.closest('.skill');
     if (!b) return;
     if (state.page === 'home') return openPanel('guide');
-    choose(Number(b.dataset.side), Number(b.dataset.move));
+    choose(Number(b.dataset.move));
     b.blur();
   });
   document.addEventListener('keydown', e => {
@@ -468,13 +439,10 @@
       return;
     }
     if (!isPlaying() || !e.code.startsWith('Key')) return;
-    for (let i=0; i<(local() ? 2 : 1); i++) {
-      const action = bind[i].indexOf(e.code.slice(3));
-      if (action < 0) continue;
-      e.preventDefault();
-      choose(i,action);
-      return;
-    }
+    const action = bind.indexOf(e.code.slice(3));
+    if (action < 0) return;
+    e.preventDefault();
+    choose(action);
   });
   function autoPause() {
     if (isPlaying() && !panel.open) openPanel('paused');

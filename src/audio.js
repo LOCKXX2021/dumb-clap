@@ -1,32 +1,38 @@
 // The contrast between the two short claps and the bass hit marks the reveal.
 class AudioKit {
-  constructor(prefs) {
+  constructor(prefs, createContext) {
     this.prefs = prefs;
+    this.createContext = createContext;
   }
   unlock() {
     try {
       if (!this.ctx) {
-        this.ctx = new AudioContext({ latencyHint: 'interactive' });
+        this.ctx = this.createContext ? this.createContext() : new AudioContext({ latencyHint: 'interactive' });
         this.master = this.ctx.createGain();
         const comp = this.ctx.createDynamicsCompressor();
-        this.master.connect(comp).connect(this.ctx.destination);
+        this.master.connect(comp);
+        comp.connect(this.ctx.destination);
         this.volume();
         this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
         const data = this.noise.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1;
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-    } catch { /* All cues are also shown visually. */ }
+      if (this.ctx.state === 'suspended') this.ctx.resume()?.catch?.(() => {});
+    } catch { this.ctx = this.master = null; }
   }
   volume() {
-    if (this.master) this.master.gain.setTargetAtTime(this.prefs.mute ? 0 : this.prefs.volume / 100, this.ctx.currentTime, .008);
+    if (!this.master) return;
+    const level=this.prefs.mute ? 0 : this.prefs.volume / 100;
+    if(this.master.gain.setTargetAtTime) this.master.gain.setTargetAtTime(level,this.ctx.currentTime,.008);
+    else this.master.gain.value=level;
   }
   envelope(node, when, length, peak, attack) {
     const gate = this.ctx.createGain();
     gate.gain.setValueAtTime(.0001, when);
     gate.gain.linearRampToValueAtTime(peak, when + attack);
     gate.gain.exponentialRampToValueAtTime(.0001, when + length);
-    node.connect(gate).connect(this.master);
+    node.connect(gate);
+    gate.connect(this.master);
   }
   tone(hz, endHz, length, peak, delay = 0, type = 'sine') {
     if (!this.ctx || this.prefs.mute) return;
@@ -120,3 +126,4 @@ class AudioKit {
     });
   }
 }
+if (typeof module !== 'undefined') module.exports = AudioKit;
