@@ -1,6 +1,7 @@
 'use strict';
 const startMini=require('./src/mini');
 const Duel=require('./src/duel');
+const Replay=require('./src/replay');
 const Arena=require('./src/arena');
 const AudioKit=require('./src/audio');
 const createView=require('./src/mini-view');
@@ -102,11 +103,15 @@ function startupFailed(error){
 }
 try{wx.showLoading?.({title:'正在进入暮光城'});}catch{}
 try{
-  const game=startMini(host,Duel,Arena,AudioKit,createView);
+  const game=startMini(host,Duel,Arena,AudioKit,createView,Replay);
   game.ready.then(hideLoading,startupFailed);
   wx.onTouchStart(e=>{
     const point=e.touches[0];
     if(point)game.touch(point.clientX,point.clientY);
+  });
+  wx.onTouchMove?.(e=>{
+    const p=e.touches[0];
+    if(p)game.touch(p.clientX,p.clientY,true);
   });
   wx.onWindowResize(game.resize);
   wx.onHide(game.hide);

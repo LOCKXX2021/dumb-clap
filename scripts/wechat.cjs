@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'..');
 const wechat=path.join(root,'wechat');
 const dest=path.join(wechat,'game');
 const server=path.join(wechat,'cloudfunctions','friendRoom','generated');
-const sheets=['queen','bear','mantis','queen-back','bear-back','mantis-back','mantis-art','citadel','glyphs','logo'];
+const sheets=require('../src/mini').resources;
 const sourceDir=path.join(dest,'src');
 const sheetPath=name=>path.join(sourceDir,'art-'+name+'.js');
 async function buildArt(){
@@ -69,7 +69,7 @@ async function build(){
   fs.mkdirSync(server,{recursive:true});
   configure();
   for(const name of ['room','duel'])fs.copyFileSync(path.join(root,'src',name+'.js'),path.join(server,name+'.js'));
-  for(const name of ['duel','arena','audio','mini','mini-view']){
+  for(const name of ['duel','replay','arena','audio','mini','mini-view']){
     fs.copyFileSync(path.join(root,'src',name+'.js'),path.join(dest,'src',name+'.js'));
   }
   await buildArt();

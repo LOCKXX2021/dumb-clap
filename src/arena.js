@@ -34,36 +34,7 @@ class Arena {
       x: Math.random(), y: Math.random(), speed: .022 + Math.random() * .045,
       phase: i * 2.4, r: .65 + Math.random()*1.8
     }));
-    // The WeChat and browser preview hosts own the single display canvas.
-    if (images) {
-      this.sheets = images;
-      return;
-    }
-    const load = src => {
-      const image = new Image();
-      image.src = src;
-      return image;
-    };
-    this.sheets = {
-      queen: load('assets/queen.png'), bear: load('assets/bear.png'),
-      'queen-back': load('assets/queen-back.png'), 'bear-back': load('assets/bear-back.png'),
-      mantis: load('assets/mantis.png'), 'mantis-back': load('assets/mantis-back.png')
-    };
-    this.ready = Promise.all([...Object.values(this.sheets),load('assets/citadel.png'),
-      load('assets/glyphs.png'),document.getElementById('logo')].map(i=>i.decode()));
-    this.resize();
-    new ResizeObserver(() => this.resize()).observe(canvas);
-  }
-
-  resize() {
-    const w = this.w = this.canvas.clientWidth;
-    const h = this.h = this.canvas.clientHeight;
-    this.scale = Math.min(2, window.devicePixelRatio, 2550 / w);
-    this.canvas.width = Math.round(w * this.scale);
-    this.canvas.height = Math.round(h * this.scale);
-    this.c.setTransform(this.scale,0,0,this.scale,0,0);
-    this.c.imageSmoothingQuality = 'medium';
-    this.tall = w <= h;
+    this.sheets = images;
   }
 
   ellipse(x, y, rx, ry, color, line = 0) {

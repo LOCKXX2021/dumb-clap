@@ -1,14 +1,17 @@
 'use strict';
 // Platform-independent application for the phone, browser preview and WeChat runtime.
-function startMini(host,Duel,Arena,AudioKit,createView) {
+function startMini(host,Duel,Arena,AudioKit,createView,Replay) {
   const ids=Object.keys(Duel.heroes);
   const valid=id=>ids.includes(id);
   const saved=host.save('prefs')||{};
-  const prefs={mute:!!saved.mute,cue:saved.cue==='bell'?'bell':'clap',volume:65,motion:saved.motion==='reduced'?'reduced':'full'};
+  const prefs={mute:!!saved.mute,cue:['bell','none'].includes(saved.cue)?saved.cue:'clap',
+    volume:Number.isFinite(saved.volume)?Math.min(100,Math.max(0,saved.volume)):65,
+    pace:[600,850,1100].includes(saved.pace)?saved.pace:850,
+    motion:(saved.motion||host.motion)==='reduced'?'reduced':'full'};
   const sound=new AudioKit(prefs,host.makeAudio);
   const audio=(method,...args)=>{try{sound[method](...args);}catch{ /* Visual rhythm also works on silent devices. */ }};
   const s={screen:'home',overlay:'',prefs,picks:[valid(saved.hero)?saved.hero:'queen',valid(saved.cpu)?saved.cpu:'bear'],
-    match:null,room:null,code:'',buttons:[],tip:'',tipUntil:0,now:0,busy:false,network:false,qr:null,loading:true};
+    match:null,room:null,replay:null,recording:null,code:'',buttons:[],tip:'',tipUntil:0,now:0,busy:false,network:false,qr:null,loading:true};
   const images={};
   let ui,arena,seat,session=0,sequence=0,lastRequest=0,offset=0,latest=0,applied=0;
   let poll,queued=null,past=[],paused=0,hidden=false,pendingMove=null,lastCue='',lastHit='',startAnimation=0;
@@ -33,7 +36,8 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
     session++;clearTimeout(poll);
     s.busy=s.network=false;
     s.room=null;seat=null;latest=applied=offset=0;s.qr=null;
-    pendingMove=null;host.save('seat',null);host.remember('');
+    pendingMove=null;host.save('seat',null);host.save('rounds',null);host.remember('');
+    s.recording=s.replay=null;
   }
   function home(){
     if(seat)host.send({...seat,op:'leave'}).catch(()=>{});
@@ -45,6 +49,27 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
     clearTimeout(poll);
     if(!seat||hidden)return;
     poll=setTimeout(()=>request('state'),delay);
+  }
+  // Keep only revealed moves from this seat. show and end may both deliver
+  // the same round. Never record a tentative pick or assume a missed move.
+  function recordRoom(room){
+    const heroes=room.players.map(p=>p.hero);
+    if(!s.recording || s.recording.match!==room.match){
+      const saved=host.save('rounds');
+      s.recording={...Replay.create(heroes),match:room.match,code:room.code};
+      if(saved?.code===room.code&&saved.match===room.match&&Array.isArray(saved.heroes)&&
+          saved.heroes.join()===heroes.join()&&Array.isArray(saved.rounds)&&
+          saved.rounds.every(r=>Array.isArray(r?.choices)&&r.choices.length===2&&
+            r.choices.every(i=>Number.isInteger(i)&&Duel.moves[i])&&
+            (!r.before||(Array.isArray(r.before)&&r.before.length===2&&
+            r.before.every((p,i)=>p?.hero===heroes[i])))))s.recording.rounds=saved.rounds;
+    }
+    const rec=s.recording;
+    if(Replay.capture(rec,room))host.save('rounds',rec);
+    if(room.stage==='end'){
+      const expected=room.round-(room.result?0:1);
+      rec.incomplete=rec.rounds.length!==expected;
+    }
   }
   function syncView(room){
     const prev=s.match;
@@ -60,7 +85,9 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
       if(room.seats[1])s.overlay='';
     } else {
       s.match=room;
-      s.screen=room.stage==='end'?'end':'play';
+      if(room.stage!=='end'||changed)s.replay=null;
+      recordRoom(room);
+      s.screen=s.replay?'replay':room.stage==='end'?'end':'play';
       if(newStage) {
         s.tip='';
         if(s.screen==='end'||changed&&room.round===1)s.overlay='';
@@ -127,13 +154,15 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
     s.overlay='';s.screen='play';s.tip='';past=[];queued=null;paused=0;
     lastCue=lastHit='';
     const now=host.clock();
-    const players=Duel.start(s.picks);
-    s.match={players,stage:'play',round:1,match:0,start:now,deadline:now+1700,limit:now+1700,choice:null,cpu:Duel.cpu(players,past)};
+    const players=Duel.start(s.picks),deadline=now+2*prefs.pace;
+    s.recording=Replay.create(s.picks);
+    s.match={players,stage:'play',round:1,match:0,start:now,deadline,limit:deadline,choice:null,cpu:Duel.cpu(players,past)};
   }
   function solo(now){
     const m=s.match;
     if(m.stage==='play'&&now>=m.deadline){
       m.result=Duel.resolve(m.players,[m.choice,m.cpu]);
+      Replay.append(s.recording,m.result.used);
       if(m.result.kind==='poison')m.result.previousLife=m.players[m.result.hit].life;
       m.players=m.result.next;
       past.push(m.result.used[0]);
@@ -141,13 +170,13 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
       m.start=m.deadline;
       m.stage='show';
       audio('launch',m.result.used.includes(4),m.result.used.some((v,i)=>v===3&&m.players[i].hero==='mantis'));
-    } else if(m.stage==='show'&&now>=m.start+850) {
+    } else if(m.stage==='show'&&now>=m.start+prefs.pace) {
       if(m.result.winner!==-1){
         m.winner=m.result.winner;m.reason=m.result.kind;
         m.stage='end';s.screen='end';
         audio('finish',m.winner===0);return;
       }
-      m.stage='play';m.start=now;m.deadline=now+1700;m.limit=m.deadline;
+      m.stage='play';m.start=now;m.deadline=now+2*prefs.pace;m.limit=m.deadline;
       m.round++;m.result=null;m.choice=queued;queued=null;
       m.cpu=Duel.cpu(m.players,past);
     }
@@ -175,6 +204,7 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
     paused=host.clock();s.overlay='pause';
   }
   function close(){
+    if(s.overlay==='settings'&&paused){s.overlay='pause';return;}
     if(paused) {
       const lost=host.clock()-paused;
       for(const key of ['start','deadline','limit'])s.match[key]+=lost;
@@ -184,6 +214,7 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
   }
   function back(){
     if(s.overlay)return close();
+    if(s.replay){s.replay=null;s.screen='end';return;}
     if(s.screen==='play')return pause();
     if(s.screen==='code')s.screen='friends';
     else home();
@@ -207,14 +238,41 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
     const [what,arg]=id.split(':');
     if(what==='move')return choose(+arg);
     if(what==='digit')return number(arg);
-    if(what!=='mute')audio('click');
+    if(what!=='mute'&&what!=='seek')audio('click');
+    if(s.replay){
+      const p=s.replay;
+      if(what==='back')back();
+      if(what==='toggle')p.toggle(host.clock());
+      if(what==='step')p.seek(p.index+Number(arg));
+      if(what==='speed')p.setSpeed(Number(arg),host.clock());
+      if(what==='mute'){prefs.mute=!prefs.mute;audio('volume');save();}
+      return;
+    }
     switch(what){
+      case 'replay':
+        if(s.screen!=='end'||!s.recording?.rounds.length||s.room?.seats[0].ready)return;
+        s.replay=Replay.player(s.recording,s.room?850:prefs.pace,host.clock(),audio,s.match.winner===0);
+        s.screen='replay';s.tip='';break;
       case 'home':home();break;
       case 'back':back();break;
       case 'close':close();break;
       case 'help':s.overlay='help';break;
-      case 'mute':prefs.mute=!prefs.mute;audio('volume');audio('click');save();break;
-      case 'cue':prefs.cue=prefs.cue==='clap'?'bell':'clap';audio('cue',false);save();break;
+      case 'settings':s.overlay='settings';break;
+      case 'full':host.fullscreen?.();break;
+      case 'volume':
+        prefs.volume=Math.max(0,Math.min(100,prefs.volume+Number(arg)));
+        prefs.mute=!prefs.volume;audio('volume');audio('click');save();break;
+      case 'pace':{
+        const next={850:600,600:1100,1100:850}[prefs.pace];
+        if(paused){
+          const m=s.match;
+          m.start=paused-(paused-m.start)*next/prefs.pace;
+          m.deadline=m.limit=m.start+2*next;
+        }
+        prefs.pace=next;save();break;
+      }
+      case 'mute':prefs.mute=!prefs.mute;if(!prefs.volume){prefs.volume=65;prefs.mute=false;}audio('volume');audio('click');save();break;
+      case 'cue':prefs.cue={clap:'bell',bell:'none',none:'clap'}[prefs.cue];audio('cue',false);save();break;
       case 'motion':prefs.motion=prefs.motion==='full'?'reduced':'full';save();break;
       case 'hero':
       case 'opponent':
@@ -225,7 +283,7 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
         }
         s.picks[what==='hero'?0:1]=arg;save();break;
       case 'solo':startSolo();break;
-      case 'friends':s.screen='friends';s.tip='';break;
+      case 'friends':if(host.offline)s.overlay='offline';else s.screen='friends';s.tip='';break;
       case 'create':request('create');break;
       case 'code':s.code='';s.screen='code';s.tip='';break;
       case 'join':join(s.code);break;
@@ -240,10 +298,17 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
     const b=s.buttons.find(b=>b.label===label);
     if(b)action(b.id);
   }
-  function touch(x,y) {
+  function seek(fraction){
+    if(s.replay)s.replay.seek(Math.min(1,Math.max(0,fraction))*(s.replay.length-1));
+  }
+  let dragging=false;
+  function touch(x,y,move=false) {
     const {width,height}=host.size();
     x=x/width*s.w;y=y/height*s.h;
-    const b=s.buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+    if(!move)dragging=false;
+    if(move&&!dragging)return;
+    const b=s.buttons.find(b=>dragging?b.id==='seek':x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+    if(b?.id==='seek'){dragging=true;return seek((x-b.x)/b.w);}
     if(b)action(b.id);
   }
   function key(k){
@@ -251,6 +316,11 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
     audio('unlock');
     if(k==='escape'){back();return true;}
     if(k==='m'){action('mute');return true;}
+    if(s.replay){
+      if(k===' '||k==='enter')action('toggle');
+      if(k==='arrowleft'||k==='arrowright')action(k==='arrowleft'?'step:-1':'step:1');
+      return true;
+    }
     if(s.overlay) {
       if(k===' '||k==='enter')close();
       return true;
@@ -275,14 +345,15 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
     const now=host.clock();
     if(s.tipUntil<=now)s.tip='';
     s.now=paused||now+offset;
+    if(s.replay){s.replay.tick(now);s.progress=s.replay.progress;s.now=s.replay.time;}
     if(s.screen==='play'&&!s.room&&!paused)solo(now);
     const m=s.match;
     if(s.screen==='play'&&m) {
       const dt=s.now-m.start;
-      const beat=s.room?1500:850;
+      const beat=s.room?1500:prefs.pace;
       const showing=m.stage==='show';
       s.choice=showing ? (s.room?null:queued) : pendingMove?.move??m.choice;
-      s.progress=showing?Math.min(1,dt/(s.room?1100:850)):dt<0?1:dt>=beat*2?1:(dt%beat)/beat;
+      s.progress=showing?Math.min(1,dt/(s.room?1100:beat)):dt<0?1:dt>=beat*2?1:(dt%beat)/beat;
       if(!showing && dt>=0 && dt<beat*2){
         const k=frameKey()+'-'+Math.floor(dt/beat);
         if(lastCue!==k){lastCue=k;audio('cue',dt>=beat);}
@@ -292,20 +363,23 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
         audio('impact',m.result.kind);
       }
     }
-    ui((s.now-startAnimation)/1000);
+    ui((s.replay?s.now:s.now-startAnimation)/1000);
     host.requestFrame(draw);
   }
   function show(incoming){
     hidden=false;
-    if(incoming && incoming!==seat?.code && !seat && !s.loading)join(incoming);
+    if(incoming && incoming!==seat?.code && !seat && !s.loading && s.screen==='home')join(incoming);
     else if(seat)request('state');
   }
-  function hide(){
-    hidden=true;clearTimeout(poll);
+  function blur(){
+    if(s.replay)s.replay.playing=false;
     if(!s.room && s.screen==='play'&&!paused)pause();
   }
-  const resources=['queen','queen-back','bear','bear-back','mantis','mantis-back','mantis-art','logo','citadel','glyphs'];
+  function hide(){
+    hidden=true;clearTimeout(poll);blur();
+  }
   async function loadImages(){
+    const resources=startMini.resources;
     const count=host.imageConcurrency||resources.length;
     for(let i=0;i<resources.length;i+=count){
       await Promise.all(resources.slice(i,i+count).map(async k=>{images[k]=await host.image(k);}));
@@ -322,6 +396,7 @@ function startMini(host,Duel,Arena,AudioKit,createView) {
     } else if(host.incoming)join(host.incoming);
     draw();
   });
-  return {ready,tap,touch,key,resize,show,hide};
+  return {ready,tap,touch,seek,key,resize,show,hide,blur};
 }
+startMini.resources=['queen','queen-back','bear','bear-back','mantis','mantis-back','mantis-art','logo','citadel','glyphs'];
 if(typeof module!=='undefined')module.exports=startMini;

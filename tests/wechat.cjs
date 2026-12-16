@@ -61,7 +61,7 @@ const host=require('../scripts/play.cjs').service();
     await page.goto(url+'/mock');
     // The simulator fixture must never contact a developer's real cloud.
     const modules={'./src/environment':'module.exports="";'};
-    for(const name of ['src/duel','src/arena','src/audio','src/mini-view','src/mini','src/images',
+    for(const name of ['src/duel','src/replay','src/arena','src/audio','src/mini-view','src/mini','src/images',
       ...Object.keys(sheets).map(k=>'src/art-'+k),'art','game']){
       modules['./'+name]=fs.readFileSync(path.join(dir,name+'.js'),'utf8');
     }
@@ -80,7 +80,7 @@ const host=require('../scripts/play.cjs').service();
         getLaunchOptionsSync:()=>({query:{}}),
         getStorageSync:k=>storage[k],setStorageSync:(k,v)=>{storage[k]=v;},removeStorageSync:k=>delete storage[k],
         createImage:()=>{stats.loads++;return new Image();},createWebAudioContext:()=>new AudioContext(),
-        onHide:()=>{},onShow:()=>{},onTouchStart:fn=>window.touch=fn,onWindowResize:()=>{},
+        onHide:()=>{},onShow:()=>{},onTouchStart:fn=>window.touch=fn,onTouchMove:fn=>window.drag=fn,onWindowResize:()=>{},
         shareAppMessage:opts=>stats.shared=opts.query,showModal:opts=>stats.errors.push(opts.content),
         request:async opts=>{
           const r=await fetch(url+'/api',{method:'POST',headers:opts.header,body:JSON.stringify(opts.data)});
@@ -107,7 +107,22 @@ const host=require('../scripts/play.cjs').service();
     await page.waitForTimeout(510);
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/wechat-solo.png'});
     await press(795,87);await check('已暂停');
-    await press(422,254);await check('人机练习');
+    await press(422,270);await check('人机练习');
+    // Two blocked stings, then exercise the actual packaged touch controls.
+    await page.evaluate(()=>{Math.random=()=>.99;stats.labels.length=0;});
+    await press(422,259);await check('第 01 回合');
+    await press(638,345);await check('蜂刺被挡！');
+    await check('第 02 回合');await press(638,345);await check('观看回放');
+    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/wechat-end.png'});
+    await press(422,283);await check('回放 · 01 回合');
+    await press(340,302);
+    await page.evaluate(()=>drag({touches:[{clientX:720,clientY:302}]}));
+    await check('回放 · 02 回合');await check('播放');
+    await press(295,337);await check('回放结束');
+    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/wechat-replay.png'});
+    await page.evaluate(()=>stats.labels.length=0);
+    await press(640,336);await check('观看回放');
+    await press(422,329);await check('人机练习');
     await press(422,212);await check('创建房间');
     await press(422,199);await check('邀请好友');
     await press(422,235);
@@ -115,6 +130,6 @@ const host=require('../scripts/play.cjs').service();
     assert.ok(await page.evaluate(()=>stats.connected));
     assert.deepEqual(await page.evaluate(()=>stats.errors),[]);
     assert.deepEqual(errors,[]);
-    console.log('Packaged WeChat entry: 10 embedded images, file fallback, canvas + touch, solo, lobby connection and invite passed.');
+    console.log('Packaged WeChat entry: 10 embedded images, file fallback, canvas, touch, solo, replay, lobby and invite passed.');
   }finally{host.close();await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

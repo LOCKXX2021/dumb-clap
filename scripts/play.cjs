@@ -9,7 +9,7 @@ const {spawn}=require('node:child_process');
 const rooms=require('../src/room');
 const {renderSVG}=require('./vendor/uqr.cjs'); // uqr 0.1.3, MIT
 const root=path.resolve(__dirname,'..');
-const files=['preview.html','src/duel.js','src/arena.js','src/audio.js','src/mini.js','src/mini-view.js','src/web-host.js'];
+const files=['index.html','src/duel.js','src/replay.js','src/arena.js','src/audio.js','src/mini.js','src/mini-view.js','src/web-host.js'];
 const assets=/^\/assets\/(queen|bear|mantis|queen-back|bear-back|mantis-back|citadel|logo|glyphs|mantis-art)\.png$/;
 const hostIP=()=>Object.entries(os.networkInterfaces())
   .filter(([name])=>!/virtual|tailscale|vethernet|meta|vmware|docker|wsl|vpn|tunnel/i.test(name))
@@ -64,10 +64,11 @@ function service() {
           const number=url.searchParams.get('room');
           if(url.pathname==='/qr' && invite && /^[1-9]\d{5}$/.test(number) && games.has(number))
             return send(200,renderSVG(invite+'/?room='+number,{pixelSize:9,border:4}),'image/svg+xml');
-          const file=url.pathname==='/'?'preview.html':url.pathname.slice(1);
+          const file=['/','/preview.html'].includes(url.pathname)?'index.html':url.pathname.slice(1);
           if(!files.includes(file)&&!assets.test(url.pathname))return send(404);
           const type=file.endsWith('.png')?'image/png':file.endsWith('.js')?'application/javascript':'text/html';
-          send(200,await fs.promises.readFile(path.join(root,file)),type);
+          const contents=await fs.promises.readFile(path.join(root,file));
+          send(200,file==='index.html'?contents.toString().replace('<main ','<main data-rooms="local" '):contents,type);
         } catch { if(!res.headersSent) send(400); }
       });
       server.once('error',reject);

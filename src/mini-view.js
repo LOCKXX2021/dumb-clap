@@ -88,6 +88,11 @@ function createView(host,s,arena,images,Duel) {
       }else{path(3,-3,9,3);path(3,3,9,-3);}
     }
     if(name==='pause'){path(-4,-6,-4,6);path(4,-6,4,6);}
+    if(name==='settings'){
+      for(const [yy,xx] of [[-7,-3],[0,4],[7,-1]]){
+        path(-9,yy,xx-2,yy);path(xx+2,yy,9,yy);dot(xx,yy,2);
+      }
+    }
     if(name==='help')text('?',0,1,22,color);
     if(name==='map'){
       c.beginPath();c.arc(0,-3,7,Math.PI*.84,Math.PI*2.16);c.lineTo(0,11);c.closePath();c.fill();
@@ -123,6 +128,7 @@ function createView(host,s,arena,images,Duel) {
     const right=w-pad-s.menu;
     square('mute',s.prefs.mute?'开启声音':'静音',s.prefs.mute?'mute':'audio',right-n,top,n);
     square('help','玩法说明','help',right-2*n-13,top,n);
+    square('settings','游戏设置','settings',right-3*n-26,top,n);
   }
   function backdrop(){
     const img=images.citadel;
@@ -205,8 +211,9 @@ function createView(host,s,arena,images,Duel) {
     const by=tall?Math.max(h*.53+286,h*.798):h*.503;
     const bh=tall?78:66;
     if(!room){
-      button('friends','好友对战',cx,by,bw,bh,true,'pair');
-      button('solo','人机练习',cx,by+bh+17,bw,bh-3,false,'bot');
+      const first=host.offline?'solo':'friends';
+      button('friends','好友对战',cx,by+(host.offline?bh+17:0),bw,bh,first==='friends','pair');
+      button('solo','人机练习',cx,by+(host.offline?0:bh+17),bw,bh-3,first==='solo','bot');
       if(!tall)text('听两拍，第三拍出招',cx,by+bh*2+56,18,'#fff','center',bw-16,5);
     } else {
       const tagY=tall?h*.295:h*.47;
@@ -307,8 +314,35 @@ function createView(host,s,arena,images,Duel) {
     box(x-b/2,y-size*.94,b,size*1.9,12,'#07132df2','#d6ecff50',1.5);
     text(label,x,y+1,size,color,'center',b-22);
   }
+  function replayBar(p){
+    const b=Math.min(w-2*pad,1090),x=cx-b/2;
+    const y=h-bottom-(tall?228:144);
+    box(x,y,b,h-bottom-y,24,fade(y,154,'#172f55f7','#06132afc'),'#92b8e688');
+    const n=p.index+1, frac=p.length>1?p.index/(p.length-1):1;
+    const a=x+164,d=b-200;
+    text(p.ended?'回放结束':n+' / '+p.length,x+83,y+33,24,p.ended?yellow:blue,'center',128);
+    box(a,y+28,d,10,5,'#435777');
+    if(frac)box(a,y+28,d*frac,10,5,blue);
+    box(a+d*frac-13,y+20,26,26,13,'#edffff',blue,3);
+    register('seek','跳转到回合',a,y,d,65);
+    const cell=(b-24)/(tall?3:7);
+    const part=(pos,id,label,primary=false)=>button(id,label,x+12+(pos+.5)*cell,y+65,
+      cell-10,61,primary,'',tall?24:23);
+    part(0,'step:-1','上一回合');
+    part(1,'toggle',p.playing?'暂停':p.ended?'重新播放':'播放',true);
+    part(2,'step:1','下一回合');
+    [.5,1,2].forEach((speed,i)=>{
+      const m=x+12+cell*((tall?0:3)+(i+.5)*(tall?.6:.8));
+      const yy=y+(tall?143:65),width=cell*(tall?.6:.8)-10;
+      const active=speed===p.speed;
+      box(m-width/2,yy,width,61,15,active?'#144a67':'#0b1933',active?blue:'#415c86');
+      text(speed+'×',m,yy+31,24,active?blue:light);
+      register('speed:'+speed,speed+'×',m-width/2,yy,width,65);
+    });
+    button('back','退出回放',x+b-12-cell*(tall?.6:.8),y+(tall?143:65),cell*(tall?1.2:1.6)-10,61,false,'',23);
+  }
   function board(){
-    const m=s.match;
+    const m=s.replay?.view||s.match;
     const r=m.result, show=m.stage==='show', before=m.start>s.now,hit=show&&s.progress>=.39;
     const late=!show&&!before&&s.now>=m.deadline;
     const players=m.players;
@@ -321,7 +355,7 @@ function createView(host,s,arena,images,Duel) {
       }else badge(i,p);
     });
     const y=top+(tall?136:15);
-    text('第 '+String(m.round).padStart(2,'0')+' 回合',cx,y,25,'#fff','center',193,6,true);
+    text((s.replay?'回放 · ':'第 ')+String(m.round).padStart(2,'0')+' 回合',cx,y,25,s.replay?blue:'#fff','center',193,6,true);
     if(!before){
       const beat=show?2:s.now<m.start+(m.deadline-m.start)/2?0:1;
       for(let i=0;i<3;i++){
@@ -338,8 +372,8 @@ function createView(host,s,arena,images,Duel) {
         box(cx-100,y+82,200*left/length,8,4,late?red:yellow);
       }
     }
-    square('back',s.room?'退出对战':'暂停',s.room?'exit':'pause',w-pad-54,top+115,54);
-    const by=moves(m,players[0]);
+    if(!s.replay)square('back',s.room?'退出对战':'暂停',s.room?'exit':'pause',w-pad-54,top+115,54);
+    const by=s.replay?0:moves(m,players[0]);
     const mid=tall?h*.445:h*.455;
     let label;
     if(before) {
@@ -353,14 +387,20 @@ function createView(host,s,arena,images,Duel) {
       if(r.kind==='block'&&r.used.includes(4))outcomes.block='蜂刺被挡！';
       if(r.kind==='hit'&&r.used[r.leader]===4)outcomes.hit='蜂刺命中！';
       if(hit)text(outcomes[r.kind],cx,tall?h*.32:h*.265,51,yellow,'center',w*.46,11,true);
-      label=s.room||r.winner>=0?'双方亮招':s.choice===null?'可预选下一招':'下轮 · '+Duel.moves[s.choice].name;
+      label=s.replay||s.room||r.winner>=0?'双方亮招':s.choice===null?'可预选下一招':'下轮 · '+Duel.moves[s.choice].name;
     } else if(late) {
       const done=s.choice!==null;
       const remaining=(Math.max(0,m.limit-s.now)/1000).toFixed(1);
       strip((done?'等待好友出招':'请尽快出招')+'   '+remaining+' 秒',cx,tall?h*.47:mid,25,w*.78,yellow);
       label=done?'已锁定 · '+Duel.moves[s.choice].name:'超时自动蓄能';
     } else {
-      label=s.choice===null?'选择招式，未选自动蓄能':'已选 · '+Duel.moves[s.choice].name+'   /   出招前可改选';
+      label=s.replay||s.choice===null?'选择招式，未选自动蓄能':'已选 · '+Duel.moves[s.choice].name+'   /   出招前可改选';
+    }
+    if(s.replay){
+      replayBar(s.replay);
+      message='回放 '+m.round+' / '+s.replay.length+(show?'，'+r.used.map(i=>Duel.moves[i].name).join(' / '):'')+
+        (hit?'，'+r.kind:'')+(s.replay.ended?'，回放结束':'');
+      return;
     }
     if(Duel.atRisk(players[0])&&!show)label='蜂刺再被挡将反噬  ·  '+(s.choice===null?'请选招':Duel.moves[s.choice].name);
     if(s.network)label='连接中断，正在重连…';
@@ -372,7 +412,8 @@ function createView(host,s,arena,images,Duel) {
     const m=s.match,r=m.result,won=m.winner===0;
     const can=!s.room||s.room.seats[1];
     const mine=s.room?.seats[0];
-    const d=can?532:422;
+    const replayable=s.recording?.rounds.length&&!mine?.ready;
+    const d=(can?532:352)+(replayable?83:0);
     const {y}=modal(tall?568:540,d,won?'你赢了！':'惜败！');
     const reason={poison:'两次蜂刺被挡，蜂王中毒身亡',advantage:'熊战士同级强攻获胜',
       left:'好友已离开房间',offline:'连接中断超过 15 秒'}[m.reason];
@@ -391,6 +432,7 @@ function createView(host,s,arena,images,Duel) {
       }else text('调整节奏，试试另一种打法',cx,y+291,20,light);
       button(s.room?'ready':'solo',mine?.ready?'取消准备':s.room?.seats[1]?.ready?'好友已准备 · 再战':'再来一局',cx,y+349,388,66,!mine?.ready);
     }
+    if(replayable)button('replay',s.recording.incomplete?'片段回放 · '+s.recording.rounds.length+' 回合':'观看回放',cx,y+d-176,388,62);
     button('home','返回主菜单',cx,y+d-93,388,58,false);
     message=(won?'胜利':'惜败')+' '+(reason||'')+' '+life.join(' : ');
   }
@@ -408,6 +450,23 @@ function createView(host,s,arena,images,Duel) {
         lines(host.local?'可点「打开对手窗口」体验两方视角。要和同一 Wi-Fi 下的好友玩，请双击「同网好友试玩.cmd」。':'请把链接发给同一网络下的好友。',cx-204,y+300,21,408,1.6);
       }
       button('copy','复制邀请链接',cx,y+458,386,66,true,'share');
+    }else if(s.overlay==='offline'){
+      const {y}=modal(566,440,'好友对战');
+      text('微信小游戏',cx,y+129,26,blue);
+      text('打开同一体验版，创建或加入六位房间号',cx,y+173,21,light);
+      text('局域网试玩',cx,y+238,26,yellow);
+      text('在电脑上双击「同网好友试玩.cmd」',cx,y+282,21,light);
+      button('close','知道了',cx,y+340,340,66,true);
+    }else if(s.overlay==='settings'){
+      const {y}=modal(570,host.fullscreen?584:497,'游戏设置');
+      const label={clap:'拍手',bell:'钟声',none:'关闭'}[s.prefs.cue];
+      button('pace','人机节奏 · 每拍 '+s.prefs.pace/1000+' 秒',cx,y+107,460,68);
+      button('cue','提示音 · '+label,cx,y+199,460,68);
+      button('motion','动态效果 · '+(s.prefs.motion==='full'?'开':'减弱'),cx,y+291,460,68);
+      button('volume:-5','−',cx-186,y+383,88,68);
+      text('音量  '+s.prefs.volume+'%',cx,y+419,29,blue);
+      button('volume:5','+',cx+186,y+383,88,68);
+      if(host.fullscreen)button('full','切换全屏',cx,y+475,460,68);
     }else if(s.overlay==='help'){
       const {x,y}=modal(tall?609:700,615,'玩法说明');
       const notes=['听两拍选招，第三拍同时亮招。对方生命归零就赢。',
@@ -420,14 +479,15 @@ function createView(host,s,arena,images,Duel) {
         text(str,x+111,y+233+i*57,22,'#fff','left',480);
       });
       const b=tall?246:277;
-      button('cue',s.prefs.cue==='clap'?'提示音 · 拍手':'提示音 · 钟声',cx-b/2-9,y+517,b,60);
+      button('cue','提示音 · '+({clap:'拍手',bell:'钟声',none:'关闭'}[s.prefs.cue]),cx-b/2-9,y+517,b,60);
       button('motion',s.prefs.motion==='full'?'动态效果 · 开':'动态效果 · 减弱',cx+b/2+9,y+517,b,60);
     } else if(s.overlay==='quit'||s.overlay==='pause'){
       const online=s.overlay==='quit';
-      const {y}=modal(527,392,online?'退出本局？':'已暂停');
+      const {y}=modal(527,online?392:478,online?'退出本局？':'已暂停');
       text(online?'对战仍在进行，退出本局将判负':'准备好后继续这一拍',cx,y+126,22,light);
       button('close','继续对战',cx,y+175,364,70,true);
-      button('home',online?'认输离开':'返回主菜单',cx,y+271,364,62);
+      if(!online)button('settings','游戏设置',cx,y+266,364,62);
+      button('home',online?'认输离开':'返回主菜单',cx,y+(online?271:352),364,62);
     }
   }
   return function draw(t) {
@@ -435,8 +495,8 @@ function createView(host,s,arena,images,Duel) {
     top=Math.max(tall?22:18,s.top+8);
     bottom=Math.max(tall?27:23,s.bottom+14);
     s.buttons=[];message='';
-    if(s.screen==='play'||s.screen==='end'){
-      if(s.screen==='play')board();
+    if(s.screen==='play'||s.screen==='end'||s.replay){
+      if(s.screen==='play'||s.replay)board();
       else {
         arena.draw({page:'end',prefs:s.prefs,players:s.match.players,result:s.match.result},unit,1,backdrop);
         ending();
@@ -451,7 +511,7 @@ function createView(host,s,arena,images,Duel) {
       strip(s.tip||'连接中断，正在重连…',cx,h-45,21,w-44,yellow);
       message=s.tip||'重连';
     }
-    host.surface(s.overlay||s.screen,s.buttons,w,h,message);
+    host.surface(s.overlay||s.screen,s.buttons,w,h,message,s.replay);
   };
 }
 if(typeof module!=='undefined')module.exports=createView;

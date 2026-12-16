@@ -20,6 +20,12 @@
 
 ![螳螂战士向熊战士的护盾挥出双镰](docs/mantis-duel.png)
 
+## 战斗回放
+
+人机和好友对局结算后点击「观看回放」。拖动进度条或点上一回合、下一回合定位，可以暂停、重新播放或选 0.5×、1×、2×。电脑可用空格暂停或继续、左右键跳回合、Esc 退出。准备再战后请先取消准备再看回放。
+
+回放保留本局英雄和已经亮出的招式，由 [回放模块](src/replay.js) 调用战斗规则重建。好友房在设备上暂存本局记录，刷新重连后可接着记录。若掉线错过了部分亮招，结算页会标出「片段回放」。新对局或离开房间后不提供历史回放。
+
 ## 选择英雄
 
 点左侧头像选自己。人机模式可以点右侧头像指定电脑的英雄。开局每人 3 点生命、0 点能量。
@@ -42,7 +48,7 @@
 
 ## 微信小游戏工程
 
-[wechat](wechat) 目录包含微信开发者工具工程。浏览器试玩与小游戏共用 [游戏逻辑](src/mini.js)、[画面及触控布局](src/mini-view.js)、[场景](src/arena.js) 和[战斗规则](src/duel.js)。
+[wechat](wechat) 目录包含微信开发者工具工程。网页版、离线文件和小游戏都用同一套 [游戏逻辑](src/mini.js)、[画面及触控布局](src/mini-view.js)、[场景](src/arena.js)、[音效](src/audio.js)、[回放](src/replay.js) 和[战斗规则](src/duel.js)。[浏览器入口](src/web-host.js) 和[微信入口](wechat/game/game.js) 处理各平台的图片、输入、存储和联网接口。直接打开网页或离线文件可人机练习，启动本地服务后可创建浏览器好友房。
 
 从仓库重新构建时，先让 Node.js 能加载 `sharp`，然后运行 `node scripts/wechat.cjs`。脚本把十张图片压缩为 PNG 和 JPEG，嵌入微信客户端，并拷贝共享源码。导入 [wechat/project.config.json](wechat/project.config.json) 所在目录。未提供本机配置时使用游客模式，模拟器可连接电脑上的 `node scripts/play.cjs`，与本机浏览器配对。
 
@@ -52,5 +58,5 @@
 
 - [src/room.js](src/room.js) 管理房间、选招期限、结果与重连。[scripts/play.cjs](scripts/play.cjs) 默认只监听本机 8736 端口，加上 `--lan` 时使用 8737 端口，同时监听本机与一个局域网地址。二维码采用本地打包的 [uqr 0.1.3](scripts/vendor/uqr.LICENSE)。
 - 用 `node scripts/build.cjs` 重新生成独立的单人版。美术详见[螳螂战士](docs/mantis.md)和[蜂王、熊战士与场地](docs/heroes.md)。
-- 构建微信工程后，用 `node --test tests/duel.test.js tests/heroes.test.js tests/rooms.test.js tests/cloud.test.js` 运行规则、房间和模拟云端测试。
+- 构建微信工程后，用 `node --test tests/duel.test.js tests/heroes.test.js tests/replay.test.js tests/rooms.test.js tests/cloud.test.js` 运行规则、回放、房间和模拟云端测试。
 - 具备 Playwright 和 Chrome 时，运行 `node tests/friends.cjs` 检查双窗口对战，`node tests/browser.cjs "dumb clap.html"` 检查离线版，`node tests/wechat.cjs` 检查微信入口的浏览器模拟环境。模拟测试不覆盖真实微信客户端与云服务。
