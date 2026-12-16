@@ -133,6 +133,36 @@ test('staged deployment stays closed until the operator sets the AppID',async()=
     else process.env.DUMB_CLAP_APPID=previous;
   }
 });
+test('real room rules keep legacy clients together and mirror tide and ebb on both phones',async()=>{
+  const {send,advance}=setup();
+  const current=(id,op,extra)=>send(id,op,{roster:4,...extra});
+  const legacy=setup();
+  await legacy.send('a','create',{hero:'queen'});
+  assert.match((await legacy.send('b','join',{hero:'bear',roster:4})).error,/版本/);
+  assert.equal((await legacy.send('c','join',{hero:'bear'})).seats[1].hero,'queen');
+  await current('a','create',{hero:'aobing'});
+  assert.match((await send('b','join',{hero:'bear'})).error,/版本/);
+  const joined=await current('b','join',{hero:'bear'});
+  assert.equal(joined.seats[1].hero,'aobing');
+  await Promise.all(['a','b'].map(id=>current(id,'ready',{ready:true,match:0})));
+  advance(TIME.lead);
+  for(const [index,[m,n,kind]] of [[0,0,'charge'],[5,0,'undertow'],[0,0,'charge'],[5,1,'tide']].entries()){
+    const move=(id,move,seq)=>current(id,'move',{move,match:1,round:index+1,seq});
+    if(index===2)assert.equal((await move('a',5,1)).choice,null);
+    if(index===3)assert.equal((await move('a',3,1)).choice,null);
+    await move('a',m,2);await move('b',n,2);
+    advance(TIME.pick);
+    const me=await current('a','state'), peer=await current('b','state');
+    assert.equal(me.result.kind,kind);
+    assert.deepEqual(me.players,[...peer.players].reverse());
+    assert.deepEqual(peer.result.used,[n,m]);
+    if(m===5)assert.equal(peer.players[1].ebbing,true);
+    if(kind==='undertow')assert.deepEqual(me.players.map(p=>p.energy),[1,1]);
+    if(kind==='tide')assert.equal(peer.players[0].life,2);
+    advance(TIME.show);
+  }
+});
+
 test('OpenID, private choices, simultaneous ready and moves, second block poisons queen',async()=>{
   const {send,advance,docs,conflicts}=setup();
   const A='wx-queen',B='wx-bear';

@@ -74,7 +74,7 @@
         const r = timeline[i].result;
         if (phase < 2) audio('cue',phase === 1);
         if (phase === 2) audio('launch',r.used.includes(4),
-          r.used.some((move,j)=>move===3 && timeline[i].before[j].hero==='mantis'));
+          r.used.some((move,j)=>move===3 && timeline[i].before[j].hero==='mantis'),r.used.includes(5));
         if (phase === 3) audio('impact',r.kind);
         event++;
       }

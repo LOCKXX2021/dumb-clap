@@ -16,6 +16,11 @@ async function handle(db,openid,input,clock=Date.now,generate=nextCode){
   if(!openid||!commands.has(input?.op))return {error:'无效的房间请求'};
   const {op,code,hero,move,round,match,seq,ready}=input;
   if(op!=='create' && (typeof code!=='string'||!/^[1-9]\d{5}$/.test(code)))return expired();
+  // Keep existing three-hero clients operational until both friends update.
+  // Old builds cannot render a dragon, including on the rematch screen.
+  const roster=input.roster===4?4:3;
+  const mismatch=()=>({error:'双方版本不同，请重新打开同一版小游戏再建房'});
+  if(roster===3&&hero==='aobing')return mismatch();
   const table=db.collection('dumb_clap_rooms');
   const read=async _id=>{
     const query=table.where({_id});
@@ -37,6 +42,7 @@ async function handle(db,openid,input,clock=Date.now,generate=nextCode){
     for(let attempt=0;attempt<5;attempt++){
       const number=generate(),_id=key(number),id=member(number,openid),now=clock();
       const room=rooms.create(number,id,hero,now);
+      room.roster=roster;
       try {
         await table.add({data:{_id,...record(room)}});
       } catch(error) {
@@ -54,6 +60,7 @@ async function handle(db,openid,input,clock=Date.now,generate=nextCode){
     const stored=await read(_id);
     if(!stored || stored.expiresAt<clock())return expired();
     const room=JSON.parse(stored.state);
+    if((room.roster||3)!==roster && op!=='leave')return mismatch();
     const now=Math.max(clock(),room.updated);
     const player=room.seats.find(p=>p?.id===id);
     const seen=player?.seen,updated=room.updated;

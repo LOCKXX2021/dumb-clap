@@ -4,7 +4,7 @@ function createView(host,s,arena,images,Duel) {
   const c=arena.c;
   const ink='#07142f', navy='#0a1938', light='#c8dcf8', yellow='#ffdf3d', blue='#6cf4ff', red='#ff8063';
   const ids=Object.keys(Duel.heroes);
-  const face={queen:[138,44,256],bear:[155,0,236],mantis:[116,0,200]};
+  const face={queen:[138,44,256],bear:[155,0,236],mantis:[116,0,200],aobing:[52,40,242]};
   let w,h,cx,cy,tall,pad,top,bottom,unit,message;
   function shape(x,y,b,d,r) {
     r=Math.min(r,b/2,d/2);
@@ -57,9 +57,9 @@ function createView(host,s,arena,images,Duel) {
     c.restore();
   }
   function skill(i,x,y,size) {
-    const im=i===6?images['mantis-art']:images.glyphs;
-    const n=i===6?im.width:im.width/3;
-    const m=i===6?0:i;
+    const im=i===7?images['tide-art']:i===6?images['mantis-art']:images.glyphs;
+    const n=i>=6?im.width:im.width/3;
+    const m=i>=6?0:i;
     art(im,(m%3)*n,m>2?n*510/512:0,n,n,x,y,size,size,Math.round(size*.17),'#edf6ff9c',1.8);
   }
   function icon(name,x,y,scale,color) {
@@ -172,13 +172,14 @@ function createView(host,s,arena,images,Duel) {
     }
     const hero=Duel.heroes[person.hero];
     const selectable=!room||(!side&&!person.ready);
-    text(hero.name,x+82,y+35,26,'#fff','left',tall?bw-101:Math.min(126,bw-248),0,true);
+    const gap=tall?10:8, spaces=(ids.length-1)*gap;
+    const size=Math.min(tall?70:48,(bw-(tall?32:196)-spaces)/ids.length);
+    const row=ids.length*size+spaces, left=tall?m-row/2:x+bw-row-14;
+    text(hero.name,x+82,y+35,26,'#fff','left',tall?bw-101:selectable?left-x-92:bw-215,0,true);
     if(selectable){
-      const size=tall?68:44;
-      const left=tall?m-1.5*size-14:x+bw-3*size-31;
-      const yy=y+(tall?68:15);
+      const yy=y+(tall?68:36-size/2);
       ids.forEach((k,j)=>{
-        const xx=left+j*(size+(tall?14:9));
+        const xx=left+j*(size+gap);
         portrait(k,xx,yy,size,k===person.hero,clr);
         register((side?'opponent:':'hero:')+k,(side?'电脑选择':'选择')+Duel.heroes[k].name,xx-3,yy-4,size+6,size+8);
       });
@@ -195,7 +196,11 @@ function createView(host,s,arena,images,Duel) {
       bear:'同级攻击对撞获胜。两只熊同级对撞时互相抵消。',
       mantis:'破防只需 2 点能量，两次蓄能之间可以穿插防御。'
     };
-    lines(notes[person.hero],px,yy+37,tall?18:17,bw-(px-x)-13,1.28);
+    const width=bw-(px-x)-13;
+    if(person.hero==='aobing'){
+      text('替代破防，耗 1 能。遇防御扣对方 1 血，',px,yy+37,17,light,'left',width,0,false,600);
+      text('遇蓄能夺能。怕攻击，隔回合可用。',px,yy+60,17,light,'left',width,0,false,600);
+    }else lines(notes[person.hero],px,yy+37,tall?18:17,width,1.28);
   }
   function menu(){
     const room=s.room, empty=room&&!room.seats[1];
@@ -271,39 +276,40 @@ function createView(host,s,arena,images,Duel) {
       const dx=(side?2-i:i)*((bar-5)/3),alive=p.life>i;
       box(px+5+dx,y+37,(bar-5)/3-5,18,4,alive?fade(y+37,18,clr,side?'#f53736':'#049cff'):'#344260');
     }
-    const cost=Duel.costFor(p,3), risk=Duel.atRisk(p);
-    const trait=p.hero==='queen'?(risk?'再挡反噬':'蜂刺 ×'+p.stings):p.hero==='mantis'?'双镰 · 2 点破防':'强攻 · 同级胜';
+    const cost=Duel.costFor(p,Duel.skillsFor(p)[3]), risk=Duel.atRisk(p);
+    const trait=p.hero==='aobing'?(p.ebbing?'海汐 · 退潮':'海汐 · 1 能量'):p.hero==='queen'?(risk?'再挡反噬':'蜂刺 ×'+p.stings):p.hero==='mantis'?'双镰 · 2 点破防':'强攻 · 同级胜';
     const bw=Math.min(bar,276);
     const ox=side?px+bar-bw:px;
     box(ox,y+62,bw,36,9,'#0b1736ee');
     text('能量 '+p.energy,ox+11,y+81,18,yellow,'left',78);
     if(bw>235)for(let j=0;j<cost;j++)box(ox+80+j*18,y+75,14,11,3,p.energy>j?yellow:'#4c5a77');
-    text(trait,ox+bw-10,y+81,18,risk?'#ff9ec8':p.hero==='mantis'?'#c4ff82':light,'right',bw-(bw>235?144:96));
+    text(trait,ox+bw-10,y+81,18,risk?'#ff9ec8':p.hero==='aobing'?blue:p.hero==='mantis'?'#c4ff82':light,'right',bw-(bw>235?144:96));
   }
   function moves(m,p){
-    const count=p.hero==='queen'?5:4;
+    const slots=Duel.skillsFor(p),count=slots.length;
     const gap=tall?10:16;
     const bw=Math.min((w-2*pad-(count-1)*gap)/count,tall?149:184);
     const bh=tall?166:95,bx=cx-(bw*count+gap*(count-1))/2;
     const by=h-bottom-bh;
     const lock=s.room&&(m.stage==='show'||s.now<m.start||s.now>=m.limit||(s.now>=m.deadline&&s.choice!==null));
-    for(let i=0;i<count;i++){
+    for(let slot=0;slot<count;slot++){
+      const i=slots[slot];
       const move=Duel.moves[i],cost=Duel.costFor(p,i);
       const on=s.choice===i,ok=Duel.canUse(p,i),risk=i===4&&Duel.atRisk(p);
       const dual=i===3&&p.hero==='mantis';
-      const x=bx+i*(bw+gap),y=by-(on?10:0),size=tall?73:69;
+      const x=bx+slot*(bw+gap),y=by-(on?10:0),size=tall?73:69;
       box(x,y+6,bw,bh,18,on?'#b5760c':'#050d26');
-      box(x,y,bw,bh,18,fade(y,bh,on?'#664f19':risk?'#962959':i===4?'#55257f':dual?'#1a503e':'#1c3860',ink),
-          on?yellow:risk?'#ff76a3':ok?(dual?'#bafb61':i===4?'#deabfb':'#afc9e7'):'#5a6a82',on?4:2);
+      box(x,y,bw,bh,18,fade(y,bh,on?'#664f19':risk?'#962959':i===4?'#55257f':i===5?'#075d7e':dual?'#1a503e':'#1c3860',ink),
+          on?yellow:risk?'#ff76a3':ok?(i===5?blue:dual?'#bafb61':i===4?'#deabfb':'#afc9e7'):'#5a6a82',on?4:2);
       c.save();if(!ok)c.globalAlpha=.41;
-      skill(dual?6:i,tall?x+(bw-size)/2:x+13,y+12,size);c.restore();
+      skill(i===5?7:dual?6:i,tall?x+(bw-size)/2:x+13,y+12,size);c.restore();
       const tx=tall?x+bw/2:x+bw*.714;
       text(move.name,tx,y+(tall?109:34),tall?25:24,ok?'#fff':'#9aa8ba');
-      const info=i===4?(p.stings?'剩 '+p.stings+' 次':'用完'):cost<0?'能量 +1':cost===0?'无消耗':'能量 −'+cost;
+      const info=i===5&&p.ebbing?'退潮中':i===4?(p.stings?'剩 '+p.stings+' 次':'用完'):cost<0?'能量 +1':cost===0?'无消耗':'能量 −'+cost;
       text(info,tx,y+(tall?140:65),18,!ok?'#a6afc3':i===4?'#ebb5ff':i===0?'#61f4df':i===1?blue:yellow,'center',bw*.52+15);
       if(!tall&&host.desktop) {
         box(x-6,y-8,33,29,7,'#f9fbff',ink);
-        text('ASDFQ'[i],x+10,y+7,20,ink);
+        text('ASDFQ'[slot],x+10,y+7,20,ink);
       }
       if(!lock)register('move:'+i,move.name,x,y,bw,bh);
     }
@@ -383,10 +389,10 @@ function createView(host,s,arena,images,Duel) {
       for(const i of [0,1])strip(Duel.moves[r.used[i]].name,w*(i?.76:.24),
           tall?h*(i?.205:.442):h*(i?.207:.26),22,135,i?red:blue);
       const outcomes={charge:'双双蓄能',guard:'双方防御',wait:'蓄能 +1',clash:'抵消！',block:'挡住了！',
-        hit:'命中！',advantage:'强攻压制！',break:'破防！',poison:'蜂毒反噬！'};
+        tide:'海汐命中！',undertow:'海汐夺能！',hit:'命中！',advantage:'强攻压制！',break:'破防！',poison:'蜂毒反噬！'};
       if(r.kind==='block'&&r.used.includes(4))outcomes.block='蜂刺被挡！';
       if(r.kind==='hit'&&r.used[r.leader]===4)outcomes.hit='蜂刺命中！';
-      if(hit)text(outcomes[r.kind],cx,tall?h*.32:h*.265,51,yellow,'center',w*.46,11,true);
+      if(hit)text(outcomes[r.kind],cx,tall?h*.32:h*.265,51,r.kind==='undertow'||r.kind==='tide'?blue:yellow,'center',w*.46,11,true);
       label=s.replay||s.room||r.winner>=0?'双方亮招':s.choice===null?'可预选下一招':'下轮 · '+Duel.moves[s.choice].name;
     } else if(late) {
       const done=s.choice!==null;
@@ -425,7 +431,7 @@ function createView(host,s,arena,images,Duel) {
       if(s.room){
         const h=mine.hero;
         ids.forEach((k,i)=>{
-          const x=cx-114+79*i;
+          const x=cx-33.5+79*(i-(ids.length-1)/2);
           portrait(k,x,y+251,67,k===h,blue);
           if(!mine.ready)register('hero:'+k,'选择'+Duel.heroes[k].name,x,y+251,67,67);
         });
@@ -473,10 +479,12 @@ function createView(host,s,arena,images,Duel) {
         '好友对战有 3 秒选招，未选最多再等 3 秒，超时蓄能。',
         '加时后已选的招式锁定，另一方选好就出招。'];
       notes.forEach((str,i)=>text(str,cx,y+110+32*i,20,light,'center',tall?545:633));
-      const actions=['蓄能 +1，可一直积攒','防御免费，挡住普攻和蜂刺','普攻消耗 1 点，造成 1 点伤害','破防消耗 3 点，螳螂只要 2 点','蜂刺免费两次，都被防住会反噬'];
+      const actions=['蓄能 +1，可一直积攒','防御免费，挡住普攻和蜂刺','普攻消耗 1 点，造成 1 点伤害','破防消耗 3 点，螳螂只要 2 点','蜂刺免费两次，都被防住会反噬',
+        '海汐耗 1 点，遇防御伤 1 血，遇蓄能夺回 1 点。怕攻击，用后歇一回合'];
       actions.forEach((str,i)=>{
-        skill(i,x+42,y+210+i*57,46);
-        text(str,x+111,y+233+i*57,22,'#fff','left',480);
+        skill(i===5?7:i,x+42,y+205+i*49,40);
+        if(i===5)lines(str,x+107,y+213+i*49,18,tall?438:481,1.22,blue);
+        else text(str,x+107,y+225+i*49,22,'#fff','left',460);
       });
       const b=tall?246:277;
       button('cue','提示音 · '+({clap:'拍手',bell:'钟声',none:'关闭'}[s.prefs.cue]),cx-b/2-9,y+517,b,60);

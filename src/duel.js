@@ -15,6 +15,10 @@
     mantis: {
       name: '螳螂战士', trait: '双镰', icon: 6, breakCost: 2,
       description: '破防只消耗 2 点能量。两次蓄能之间可以穿插防御，破防威力不变。'
+    },
+    aobing: {
+      name: '敖饼', trait: '海汐', icon: 7,
+      description: '没有破防。海汐耗 1 点，遇防御扣对方 1 血，遇蓄能夺走本次能量。怕攻击，用后退潮一回合。'
     }
   };
   const moves = [
@@ -22,8 +26,13 @@
     { id: 'block', name: '防御', cost: 0, power: 0, text: '挡下普攻或蜂刺，可连续使用。' },
     { id: 'strike', name: '攻击', cost: 1, power: 1, text: '消耗 1 点能量，命中造成 1 点伤害。' },
     { id: 'break', name: '破防', cost: 3, power: 2, text: '击穿防御，压过普攻和蜂刺，造成 1 点伤害。' },
-    { id: 'sting', name: '蜂刺', cost: 0, power: 1, text: heroes.queen.description }
+    { id: 'sting', name: '蜂刺', cost: 0, power: 1, text: heroes.queen.description },
+    { id: 'tide', name: '海汐', cost: 1, power: 0, text: heroes.aobing.description }
   ];
+  // Move IDs are stable in room messages and replays. The fourth button (F)
+  // is a slot, not always move 3.
+  const defaults=[0,1,2,3], hive=[...defaults,4], ocean=[0,1,2,5];
+  const skillsFor = p => p.hero==='aobing' ? ocean : p.hero==='queen' ? hive : defaults;
   const start = (picks = ['queen', 'bear']) => picks.map(hero => ({
     hero, life: LIFE, energy: 0, stings: hero === 'queen' ? STINGS : 0, blocked: 0
   }));
@@ -31,9 +40,9 @@
   const costFor = (state, index) => index === 3
     ? heroes[state.hero]?.breakCost ?? moves[index].cost
     : moves[index].cost;
-  const canUse = (state, index) => Number.isInteger(index) && !!moves[index] &&
+  const canUse = (state, index) => skillsFor(state).includes(index) &&
     state.life > 0 && state.energy >= costFor(state,index) &&
-    (index !== 4 || (state.hero === 'queen' && state.stings > 0));
+    (index !== 4 || state.stings > 0) && (index !== 5 || !state.ebbing);
   const atRisk = p => p.hero === 'queen' && p.blocked === 1 && p.stings === 1;
 
   function resolve(players, choices) {
@@ -41,8 +50,25 @@
     const next = players.map((p,i) => {
       const after = { ...p, energy: p.energy - costFor(p,used[i]) };
       if (used[i] === 4) after.stings--;
+      if (p.hero === 'aobing') after.ebbing = used[i] === 5;
       return after;
     });
+    // Tide only punishes passive choices. All damaging attacks outrank it.
+    const tide=used.indexOf(5);
+    if(tide!==-1 && used[1-tide]===5){
+      return {next,used,hit:-1,leader:-1,kind:'clash',winner:-1};
+    }
+    if(tide!==-1 && used[1-tide]===0){
+      // Redirect this turn's +1, never touch the opponent's saved energy.
+      next[1-tide].energy--;
+      next[tide].energy++;
+      return {next,used,hit:-1,leader:tide,kind:'undertow',winner:-1};
+    }
+    if(tide!==-1 && used[1-tide]===1){
+      const hit=1-tide;
+      next[hit].life--;
+      return {next,used,hit,leader:tide,kind:'tide',winner:next[hit].life===0?tide:-1};
+    }
     const [a,b] = used.map(id => moves[id].power);
     const [blueBear, redBear] = players.map(p => p.hero === 'bear');
     const advantage = a > 0 && a === b && blueBear !== redBear;
@@ -80,7 +106,8 @@
       armed ? 2 + pressure + (atRisk(other) ? 4 : 0) : 0,
       4 + count(0) + (other.life === 1 ? 3 : 0) + (self.hero === 'bear' && armed ? 3 : 0),
       45,
-      atRisk(self) ? (punish ? 1 : 2) : (punish ? 3 : 7) + count(0)
+      atRisk(self) ? (punish ? 1 : 2) : (punish ? 3 : 7) + count(0),
+      (armed ? 2 : 5) + count(1)*5 + count(0)
     ].map((w,i) => canUse(self,i) ? w : 0);
     let n = random() * weights.reduce((a,b) => a + b, 0);
     for (let i=0; i<weights.length; i++) {
@@ -89,7 +116,7 @@
     }
     return 0;
   }
-  const api = { LIFE, STINGS, heroes, moves, start, costFor, atRisk, canUse, resolve, cpu };
+  const api = { LIFE, STINGS, heroes, moves, start, skillsFor, costFor, atRisk, canUse, resolve, cpu };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Duel = api;
 })(typeof globalThis==='undefined'?this:globalThis);

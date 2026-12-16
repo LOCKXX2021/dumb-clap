@@ -22,14 +22,14 @@ const host=require('../scripts/play.cjs').service();
       if(cache.has(url)){this.path=url;this.onload();}else this.onerror();
     }};}
   };
-  assert.equal(Object.keys(sheets).length,10);
+  assert.equal(Object.keys(sheets).length,13);
   for(const key of Object.keys(sheets)){
     const uri=sheets[key]();
     assert.match(uri,/^data:image\/(jpeg|png);base64,/);
     const image=await loadImage(fileOnly,key);
     assert.equal(cache.get(image.path),uri.split(',')[1]);
   }
-  assert.equal(cache.size,10);
+  assert.equal(cache.size,13);
   // An unsupported image decoder should give a useful, non-sensitive error
   // instead of leaving the phone indefinitely on the loading screen.
   const bootMessages=[];
@@ -101,7 +101,7 @@ const host=require('../scripts/play.cjs').service();
     const press=(x,y)=>page.evaluate(([clientX,clientY])=>touch({touches:[{clientX,clientY}]}),[x,y]);
     const check=label=>page.waitForFunction(t=>stats.labels.includes(t),label);
     await check('好友对战');
-    assert.equal(await page.evaluate(()=>stats.loads),10);
+    assert.equal(await page.evaluate(()=>stats.loads),13);
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/wechat-test.png'});
     await press(422,259);await check('第 01 回合');
     await page.waitForTimeout(510);
@@ -123,6 +123,14 @@ const host=require('../scripts/play.cjs').service();
     await page.evaluate(()=>stats.labels.length=0);
     await press(640,336);await check('观看回放');
     await press(422,329);await check('人机练习');
+    // Dragon on touch: charge, then redirect the next charge on the F slot.
+    await page.evaluate(()=>{Math.random=()=>0;stats.labels.length=0;});
+    await press(257,295);await check('敖饼');
+    await press(422,259);await check('第 01 回合');
+    await press(260,344);await check('第 02 回合');
+    await press(585,342);await check('海汐夺能！');await check('退潮中');
+    await press(795,87);await check('已暂停');
+    await press(422,270);await check('人机练习');
     await press(422,212);await check('创建房间');
     await press(422,199);await check('邀请好友');
     await press(422,235);
@@ -130,6 +138,6 @@ const host=require('../scripts/play.cjs').service();
     assert.ok(await page.evaluate(()=>stats.connected));
     assert.deepEqual(await page.evaluate(()=>stats.errors),[]);
     assert.deepEqual(errors,[]);
-    console.log('Packaged WeChat entry: 10 embedded images, file fallback, canvas, touch, solo, replay, lobby and invite passed.');
+    console.log('Packaged WeChat entry: 13 embedded images, file fallback, canvas, touch, solo, replay, lobby and invite passed.');
   }finally{host.close();await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

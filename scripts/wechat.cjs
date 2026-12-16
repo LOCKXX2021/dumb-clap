@@ -13,10 +13,10 @@ const sheetPath=name=>path.join(sourceDir,'art-'+name+'.js');
 async function buildArt(){
   if(!process.argv.includes('--config-only')||!sheets.every(name=>fs.existsSync(sheetPath(name)))){
     const sharp=require('sharp');
-    const widths={'mantis-art':180,logo:768,citadel:1500,glyphs:768};
+    const widths={'mantis-art':180,'tide-art':180,aobing:840,'aobing-back':840,logo:768,citadel:1500,glyphs:768};
     for(const name of sheets){
       const source=sharp(path.join(root,'assets',name+'.png')).resize({width:widths[name]||900});
-      const jpeg=['citadel','glyphs','mantis-art'].includes(name);
+      const jpeg=['citadel','glyphs','mantis-art','tide-art'].includes(name);
       const data=await (jpeg?source.jpeg({quality:86,mozjpeg:true}):
         source.png({palette:true,colours:256,dither:.35,effort:5})).toBuffer();
       const uri='data:image/'+(jpeg?'jpeg':'png')+';base64,'+data.toString('base64');

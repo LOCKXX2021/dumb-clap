@@ -12,12 +12,17 @@ const FRAMES = {
   mantis: [[0,0,610,625,290,585],[620,0,1254,625,933,585],
            [0,626,564,1254,283,1182],[565,626,1254,1254,942,1194]],
   'mantis-back': [[0,0,600,625,295,566],[610,0,1254,625,905,566],
-                  [0,626,555,1254,266,1157],[564,626,1254,1254,856,1163]]
+                  [0,626,555,1254,266,1157],[564,626,1254,1254,856,1163]],
+  aobing: [[0,0,622,610,312,550],[622,0,1254,610,946,550],
+           [0,610,618,1254,302,1185],[618,610,1254,1254,972,1185]],
+  'aobing-back': [[0,0,610,612,314,575],[610,0,1254,612,940,575],
+                  [0,625,607,1254,310,1201],[607,625,1254,1254,908,1201]]
 };
 // Charge orb centers relative to the foot anchor, in units of actor size.
 const ORBS = {
   queen:  {color:'#ce48ff', back:[.224,.596], front:[-.10,.51]},
   bear:   {color:'#ff7926', back:[.216,.630], front:[-.09,.51]},
+  aobing: {color:'#19eaff', back:[.284,.438], front:[-.234,.235]},
   mantis: {color:'#8fff39', back:[.250,.586], front:[-.177,.586]}
 };
 const TEAMS = ['#08dfff', '#ff572c'];
@@ -98,6 +103,15 @@ class Arena {
     this.ellipse(0,0,r,r,color+'21');
     this.ellipse(0,0,r,r,color+'b6',.006);
     this.ellipse(0,0,r*.95,r*.95,'#ffde9b94',.004);
+    if(actor.hero==='aobing'){
+      for(let j=0;j<3;j++){
+        const v=(time*.51+j/3)%1;
+        c.globalAlpha=(1-v)*.85;
+        const wave=.32+v*.37;
+        this.ellipse(0,0,wave,wave,j===1?'#ffffff':'#45faff',.014*(1-v));
+      }
+      c.globalAlpha=1;
+    }
     c.lineWidth=.013;
     for (let j=0;j<8;j++) {
       const a=time*.32+j*TAU/8;
@@ -261,7 +275,7 @@ class Arena {
     const move = result ? result.used[side] : -1;
     const clap = !home && !result && p<.29;
     a.move = move;
-    a.pose = result && p < .90 ? [1,2,3,3,3][move] : clap ? 1 : 0;
+    a.pose = result && p < .90 ? (move>=2 ? 3 : move+1) : clap ? 1 : 0;
     // An arcing leap follows the same diagonal as the line between the bases.
     const dash = move >= 2 ? easeOut(p/.31)*(1-easeOut((p-.65)/.35)) : 0;
     const recoil = result?.hit===side && t>0 ? Math.sin(Math.PI*clamp01(t/.91)) : 0;
@@ -368,6 +382,61 @@ class Arena {
     c.restore();
   }
 
+  // The local x axis points at the target. Mirror the vertical axis when
+  // launching from the far side so that the crest always rolls upwards.
+  tide(r,dir,phase,reduced){
+    const c=this.c;
+    c.save();
+    const scale=r*(reduced?1.62:1.1+.89*phase);
+    c.scale(scale,dir*scale);
+    this.glow(-.38,0,2.05,'#16dcff',.78);
+    const sea=c.createLinearGradient(-3.75,0,-.28,0);
+    sea.addColorStop(0,'#248dff00');
+    sea.addColorStop(.68,'#16efffcc');
+    sea.addColorStop(1,'#fff');
+    for(let i=-3;i<=3;i++){
+      const dy=i*.27, roll=reduced?0:.29*Math.sin(phase*7+i*.93);
+      c.fillStyle=sea;
+      c.beginPath();
+      c.moveTo(-3.8,dy+roll);
+      c.quadraticCurveTo(-2.1,dy-roll,-.62,dy-.25);
+      c.lineTo(-.5,dy+.18);
+      c.quadraticCurveTo(-2,dy-roll+.14,-3.8,dy+roll);
+      c.fill();
+    }
+    // Trace the water dragon on the skill icon so the crest keeps its painted
+    // edges at high speed and shares the same texture on low-memory devices.
+    c.save();
+    c.scale(1/454,1/454);
+    c.translate(-685,-510);
+    c.beginPath();
+    c.moveTo(121,55);
+    for(const [cx,cy,x,y] of [
+      [535,-81,768,160],[819,94,851,177],[964,258,986,196],
+      [1052,329,1151,305],[1156,269,1129,257],[1299,344,1151,455],
+      [1185,368,1121,407],[1081,360,1027,429],[909,559,1051,521],
+      [1056,666,960,685],[1046,575,878,615],[955,535,788,533],
+      [463,603,838,799],[953,835,1117,756],[856,996,497,939],
+      [253,926,111,780],[203,803,288,788],[141,676,56,647],
+      [124,650,201,620],[103,588,9,599],[207,513,232,407],
+      [162,495,32,464],[139,360,209,250],[315,166,331,132],
+      [348,25,121,55]
+    ])c.quadraticCurveTo(cx,cy,x,y);
+    c.clip();
+    c.drawImage(this.sheets['tide-art'],0,0,1254,1254);
+    c.restore();
+    this.glow(.28,.31,.31,'#65ffff',.95);
+    this.ellipse(.28,.31,.081,.081,'#fffbe0');
+    if(!reduced)for(let j=0;j<30;j++){
+      const u=(j*.47+phase*.85)%1;
+      const x=.35-u*(1.21+j%6*.61);
+      const y=(j%2?1:-1)*(.66+(.62+.15*(j%5))*u-u*u*.83);
+      const d=(1-u)*(.058+.018*(j%5));
+      this.ellipse(x,y,d,d,j%3?'#fff':'#68fcff');
+    }
+    c.restore();
+  }
+
   exchange(actors,result,p,t,reduced) {
     const c=this.c;
     const [a,b]=actors;
@@ -383,7 +452,7 @@ class Arena {
       const both = actors[1-side].move>=2;
       const wins = result.leader===side;
       if (both && !wins && target && phase>=.5) continue;
-      const launch = [x+dir*size*(queen ? .31:.39), y-size*(queen ? .28:.47)];
+      const launch = [x+dir*size*(queen ? .31:.39), y-size*(queen ? .28:actor.hero==='aobing' ? .67:.47)];
       const end = both && (!wins || phase<.5) ? mid : goal;
       const begin = both && wins && phase>=.5 ? mid : launch;
       const travel = !both || !target ? phase : wins && phase>=.5 ? phase*2-1 : phase*2;
@@ -392,7 +461,8 @@ class Arena {
       c.save();
       c.translate(sx,sy);
       c.rotate(Math.atan2(end[1]-begin[1],end[0]-begin[0]));
-      if (move===4) this.sting(0,0,r,phase);
+      if (move===5) this.tide(r,dir,phase,reduced);
+      else if (move===4) this.sting(0,0,r,phase);
       else if (move===3 && actor.hero==='mantis') this.twinSlash(0,0,r,phase,!reduced);
       else this.shot(0,0,r,move===3?'#ff3861':color,1,phase);
       c.restore();
@@ -401,12 +471,22 @@ class Arena {
     const [gx,gy]=goal;
     const size=target ? target.size : (a.size+b.size)*.5;
     const slashed=result.kind==='break' && actors[result.leader].hero==='mantis';
-    const color=guard?'#6aedff':slashed?'#a6ff41':result.used.includes(3)?'#ff4768':result.used.includes(4)?'#dc73ff':'#ffa229';
+    const sea=result.kind==='tide'||result.kind==='undertow'||(result.kind==='clash'&&result.used[0]===5);
+    const color=sea?'#3aefff':guard?'#6aedff':slashed?'#a6ff41':result.used.includes(3)?'#ff4768':result.used.includes(4)?'#dc73ff':'#ffa229';
     if (!reduced) {
       const force=1-easeOut(t/.9);
       this.glow(gx,gy,size*.69,color,force);
       this.ellipse(gx,gy,size*(.10+.42*t),size*(.10+.42*t),'rgba(255,255,255,'+force+')',size*.013);
       this.sparks(gx,gy,size*.69,t,color,36);
+      if (result.kind==='undertow'){
+        const caster=actors[result.leader];
+        for(let j=0;j<9;j++){
+          const u=clamp01(t*1.35-.028*j);
+          const x=mix(gx,caster.aim[0],u);
+          const y=mix(gy,caster.aim[1],u)-size*.4*Math.sin(Math.PI*u);
+          this.glow(x,y,size*(.16-.011*j),'#39eaff',1-t*t);
+        }
+      }
       if (slashed) {
         c.save();
         c.globalAlpha=clamp01(1.25-t*2);

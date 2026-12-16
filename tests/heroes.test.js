@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { LIFE, heroes, moves, start, resolve, canUse, costFor, cpu, atRisk } = require('../src/duel.js');
+const { LIFE, heroes, moves, start, resolve, canUse, costFor, skillsFor, cpu, atRisk } = require('../src/duel.js');
 const ids = Object.keys(heroes);
 
 function battle(blue,red,energy=0) {
@@ -59,8 +59,7 @@ test('both actual blocks kill only the casting queen, even at full health', () =
 
 test('a clash, a hit or a stronger enemy does not count as a block in either order', () => {
   for (const opponent of ids) {
-    for (const opposing of [0,2,3,4]) {
-      if (opposing===4 && opponent!=='queen') continue;
+    for (const opposing of skillsFor({hero:opponent}).filter(m=>m!==1)) {
       for (const sequence of [[1,opposing],[opposing,1]]) {
         let state = battle('queen',opponent,5);
         for (const move of sequence) state = resolve(state,[4,move]).next;
@@ -90,7 +89,7 @@ test('bear wins equal attacks, not defense or a lower-powered strike', () => {
   assert.equal(resolve(players,[1,2]).kind,'block');
   for(const hero of ids) {
     const mirror = battle(hero,hero,3);
-    for(const id of [2,3]) assert.equal(resolve(mirror,[id,id]).kind,'clash');
+    for(const id of skillsFor(mirror[0]).filter(m=>m>=2)) assert.equal(resolve(mirror,[id,id]).kind,'clash');
   }
   assert.equal(resolve(battle('queen','queen',3),[4,2]).kind,'clash');
   const low = battle('bear','queen',1);
@@ -128,22 +127,22 @@ test('mantis spends two on every break without changing damage, priority or bear
   assert.equal(resolve(battle('mantis','bear',2),[2,1]).next[0].energy,1);
 });
 
-test('CPU mantis unlocks break at two energy, other heroes still need three', () => {
+test('CPU can only break as mantis at two, or queen and bear at three', () => {
   for (const hero of ids) {
     for (const energy of [0,1,2,3]) {
       const players = battle('bear',hero,energy);
       const choices = Array.from({length:100},(_,i)=>cpu(players,[],()=>i/100));
-      assert.equal(choices.includes(3),energy >= (hero==='mantis' ? 2 : 3));
+      assert.equal(choices.includes(3),hero!=='aobing' && energy >= (hero==='mantis' ? 2 : 3));
       assert.ok(choices.every(i=>canUse(players[1],i)));
     }
   }
 });
 
-test('all 169 legal pairings across nine matchups are symmetric', () => {
+test('all 289 legal pairings across sixteen matchups are symmetric', () => {
   let count=0;
   for(const a of ids) for(const b of ids) {
     const players = battle(a,b,4);
-    for(let i=0;i<5;i++) for(let j=0;j<5;j++) {
+    for(let i=0;i<moves.length;i++) for(let j=0;j<moves.length;j++) {
       if (!canUse(players[0],i) || !canUse(players[1],j)) continue;
       count++;
       const r = resolve(players,[i,j]);
@@ -154,7 +153,47 @@ test('all 169 legal pairings across nine matchups are symmetric', () => {
       assert.equal(r.winner,reverse.winner<0 ? -1 : 1-reverse.winner);
     }
   }
-  assert.equal(count,169);
+  assert.equal(count,289);
+});
+
+test('only Ao Bing has tide in slot F, never break, and cannot lock down an opponent',()=>{
+  const pair=battle('aobing','queen',6);
+  assert.deepEqual(skillsFor(pair[0]),[0,1,2,5]);
+  assert.equal(canUse(pair[0],3),false);
+  assert.equal(canUse(pair[0],4),false);
+  assert.equal(canUse(start(['aobing'])[0],5),false);
+  assert.equal(resolve(pair,[3,0]).used[0],0);
+  for(const hero of ids)assert.equal(canUse(battle(hero,'bear',4)[0],5),hero==='aobing');
+  const r=resolve(pair,[5,0]);
+  assert.equal(r.kind,'undertow');
+  assert.equal(r.hit,-1);
+  assert.deepEqual(r.next.map(p=>[p.life,p.energy]),[[3,6],[3,6]]);
+  assert.equal(canUse(r.next[0],5),false);
+  assert.equal(canUse(pair[0],5),true);
+  const next=resolve(r.next,[1,0]).next;
+  assert.equal(next[1].energy,7);
+  assert.equal(canUse(next[0],5),true);
+  assert.equal(cpu([...next].reverse(),[1],()=>.99),5);
+  assert.notEqual(cpu([...r.next].reverse(),[1],()=>.99),5);
+});
+
+test('tide can finish a guarding opponent, loses to every attack and ties another tide',()=>{
+  const players=battle('aobing','queen',3);
+  players[1].life=1;
+  const win=resolve(players,[5,1]);
+  assert.equal(win.kind,'tide');
+  assert.equal(win.winner,0);
+  assert.deepEqual(win.next.map(p=>[p.life,p.energy]),[[3,2],[0,3]]);
+  for(const m of [2,3,4]){
+    const loss=resolve(players,[5,m]);
+    assert.equal(loss.hit,0);
+    assert.equal(loss.next[0].energy,2);
+    assert.equal(loss.next[0].ebbing,true);
+    assert.equal(loss.next[1].life,1);
+  }
+  const clash=resolve(battle('aobing','aobing',1),[5,5]);
+  assert.equal(clash.kind,'clash');
+  for(const p of clash.next)assert.deepEqual([p.life,p.energy,p.ebbing],[3,0,true]);
 });
 
 test('CPU has access to stings but cannot borrow the other hero’s moves', () => {

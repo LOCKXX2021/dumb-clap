@@ -79,7 +79,12 @@ class AudioKit {
     this.burst(1200, 600, .32, .36, .051);
     this.tone(356 * pitch, 162, .102, .24, 0, 'triangle');
   }
-  launch(sting, twinSlash) {
+  launch(sting, twinSlash, tide) {
+    if (tide) {
+      this.burst(520,3600,.44,.77,0,.15);
+      this.burst(3500,700,.43,.42,.12,.09);
+      this.tone(270,840,.27,.16,.035);
+    }
     if (twinSlash) {
       for (const delay of [.018,.105]) {
         this.burst(7800,720,.16,.84,delay,.026);
@@ -95,7 +100,11 @@ class AudioKit {
     this.burst(440, 3400, .21, .53, 0, .08);
   }
   impact(kind) {
-    if (kind === 'poison') {
+    if (kind === 'tide' || kind === 'undertow') {
+      this.burst(5400,480,.49,.95,0,.022);
+      if(kind==='tide') this.tone(195,45,.37,.62);
+      else [554,830,1108].forEach((hz,i)=>this.tone(hz*.75,hz,.25,.19,i*.068));
+    } else if (kind === 'poison') {
       this.burst(3500,220,.64,.86);
       [622,554,466,293].forEach((pitch,i)=> this.tone(pitch,pitch*.54,.43,.24,.062*i,'triangle'));
     } else if (kind === 'block' || kind === 'clash') {
