@@ -1476,8 +1476,8 @@ function createView(host,s,arena,images,Duel) {
         c.drawImage(s.qr,cx-size/2,y+164,size,size);
         text('同一 Wi-Fi 下，用手机浏览器扫码加入',cx,y+422,21,light);
       } else {
-        text(host.local?'本机试玩':'正在准备邀请链接',cx,y+235,31,blue);
-        lines(host.local?'可点「打开对手窗口」体验两方视角。要和同一 Wi-Fi 下的好友玩，请双击「同网好友试玩.cmd」。':'请把链接发给同一网络下的好友。',cx-204,y+300,21,408,1.6);
+        text(host.local?'本机试玩':'邀请链接已准备好',cx,y+235,31,blue);
+        lines(host.local?'可点「打开对手窗口」体验两方视角。要和同一 Wi-Fi 下的好友玩，请双击「同网好友试玩.cmd」。':'把房间号或邀请链接发给好友，对方打开后即可加入。',cx-204,y+300,21,408,1.6);
       }
       button('copy','复制邀请链接',cx,y+458,386,66,true,'share');
     }else if(s.overlay==='offline'){
@@ -1681,7 +1681,7 @@ function startMini(host,Duel,Arena,AudioKit,createView,Replay) {
       syncView(room);
     } catch {
       if(old!==session)return;
-      if(joining) {seat=null;tip(host.cloud?'微信云端连接失败，请稍后重试':'房间连接失败，请确认试玩服务正在运行',2700);}
+      if(joining) {seat=null;tip(host.cloud?'云端连接失败，请稍后重试':'房间连接失败，请确认试玩服务正在运行',2700);}
       else if(id>=applied){s.network=true;pendingMove=null;}
     } finally {
       if(old===session){
@@ -1958,12 +1958,21 @@ if(typeof module!=='undefined')module.exports=startMini;
 
 </script>
   <script>
+window.CLAP_SUPABASE={
+  url:'https://wdumnitwmriojhdvqxwf.supabase.co',
+  anonKey:'sb_publishable_1PWAef3IVutaIivNJVCPJw_Dh4GT9YE'
+};
+
+</script>
+  <script>
 'use strict';
 (() => {
   const canvas=document.querySelector('canvas'), main=document.querySelector('main');
   const status=document.querySelector('#status');
-  const local=location.hostname==='127.0.0.1' || location.hostname==='localhost';
-  const access=main.dataset.rooms==='local';
+  const localAccess=main.dataset.rooms==='local';
+  const cloud=window.CLAP_SUPABASE||{};
+  const remote=/^https:\/\//.test(cloud.url||'') && (cloud.anonKey||'').length>20;
+  const access=localAccess||remote;
   const incoming=access?new URLSearchParams(location.search).get('room'):null;
   const load=src=>new Promise((resolve,reject)=>{
     const img=new Image();
@@ -1980,7 +1989,7 @@ if(typeof module!=='undefined')module.exports=startMini;
   };
   let last='', game;
   const host={
-    canvas, local, incoming, offline:!access, desktop:true, requestFrame:fn=>requestAnimationFrame(fn),
+    canvas, local:localAccess, cloud:remote&&!localAccess, incoming, offline:!access, desktop:true, requestFrame:fn=>requestAnimationFrame(fn),
     motion:matchMedia('(prefers-reduced-motion: reduce)').matches?'reduced':'full',
     fullscreen:document.fullscreenEnabled?()=>(
       document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
@@ -1998,7 +2007,7 @@ if(typeof module!=='undefined')module.exports=startMini;
     },
     size:()=>({width:innerWidth,height:innerHeight,ratio:devicePixelRatio}),
     makeAudio:()=>new AudioContext({latencyHint:'interactive'}),
-    qr:code=>load('/qr?room='+code),
+    qr:code=>localAccess?load('/qr?room='+code):Promise.reject(Error('当前版本使用邀请链接')),
     copy:async text=>{
       try {await navigator.clipboard.writeText(text);}
       catch {
@@ -2017,12 +2026,16 @@ if(typeof module!=='undefined')module.exports=startMini;
     async send(data){
       if(!access)return {error:'请双击「开始试玩.cmd」开启好友房'};
       const controller=new AbortController();
-      const timer=setTimeout(()=>controller.abort(),2700);
+      const timer=setTimeout(()=>controller.abort(),remote&&!localAccess?8000:2700);
       try{
-        const r=await fetch('/api',{method:'POST',signal:controller.signal,
-          headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+        const headers={'Content-Type':'application/json'};
+        if(remote&&!localAccess)Object.assign(headers,{apikey:cloud.anonKey,Authorization:'Bearer '+cloud.anonKey});
+        const endpoint=localAccess?'/api':cloud.url.replace(/\/$/,'')+'/functions/v1/friend-room';
+        const r=await fetch(endpoint,{method:'POST',signal:controller.signal,headers,body:JSON.stringify(data)});
         if(!r.ok) throw Error('无法连接房间');
-        return await r.json();
+        const output=await r.json();
+        if(remote&&!localAccess&&output.code)output.invite=location.origin+location.pathname;
+        return output;
       } finally {clearTimeout(timer);}
     },
     surface(state,buttons,w,h,message,replay) {

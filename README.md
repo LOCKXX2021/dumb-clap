@@ -6,12 +6,34 @@
 
 | 场景 | 启动方式 |
 | --- | --- |
+| 跨网络浏览器（免费） | 按下方「免费云端好友房」部署 Supabase 函数，再将静态网页发布到花生壳 Drop 或其他静态托管。 |
 | 微信小游戏 | 两人用不同微信打开同一个获准试玩的版本。进入「好友对战」，一人建房，另一人用六位房号加入。 |
 | 自己先试 | 双击 [开始试玩.cmd](开始试玩.cmd)，选择人机练习。也可创建好友房后点「打开对手窗口」。 |
 | 同一 Wi-Fi 的两个人 | 房主双击 [同网好友试玩.cmd](同网好友试玩.cmd)，创建房间，点「邀请好友」。朋友用手机浏览器扫二维码就能加入。 |
 | 单人离线版 | 用 Chrome 或 Edge 打开 [dumb clap.html](dumb%20clap.html)，可调节人机节奏、提示音和音量。 |
 
 微信云房和浏览器局域网房的房号不能互通。微信云房无需两人连接同一 Wi-Fi。Windows 浏览器试玩服务需要 Node.js 18 或更新版本，请在可信网络使用并保持服务窗口打开，关闭后内存中的房间消失。详见[试玩说明](试玩说明.txt)。
+
+## 免费云端好友房
+
+静态网页通过 Supabase Edge Function 复用 [src/room.js](src/room.js) 的房间规则。函数使用服务角色读写私有数据表，浏览器只持有项目公开的匿名密钥；双方身份标识经过哈希处理，未亮招前不会返回对方选择。免费 Supabase 项目即可承载两人对战。
+
+1. 在 Supabase 创建免费项目，在 SQL Editor 执行 [supabase/schema.sql](supabase/schema.sql)，创建房间表并禁止匿名客户端直接读写。
+2. 安装并登录 Supabase CLI，部署已打包的函数：
+
+   ```bash
+   npx supabase functions deploy friend-room --project-ref <项目参考 ID>
+   ```
+
+3. 在 Supabase「Project Settings → API」取得 Project URL 和公开的 anon / publishable key，填入 [src/online-config.js](src/online-config.js)。服务角色密钥只由函数环境自动使用，不要写入此文件。
+4. 将 `index.html`、`src`、`assets` 按原目录结构发布到静态托管。网页检测到有效配置后会自动启用云端好友房，房号和邀请链接在不同网络间通用。
+5. 修改函数源文件 [supabase/friend-room.js](supabase/friend-room.js) 后，重新生成部署入口：
+
+   ```bash
+   npx esbuild supabase/friend-room.js --bundle --format=esm --platform=neutral --target=es2022 --external:npm:@supabase/supabase-js@2 --outfile=supabase/functions/friend-room/index.js
+   ```
+
+使用 `node --test tests/supabase.test.js` 验证云端房间规则。具备 Playwright 和 Chrome 时，用 `node tests/online.cjs` 验证静态客户端和模拟 Supabase 的双窗口对战。
 
 - 双方各自选人并准备，倒数 3 秒后开始。好友房第一、二拍各 1.5 秒，可以改选。
 - 如果两人都已选招，第二拍结束就亮招。否则锁定已选招式，最多再等 3 秒，另一方补选后立刻亮招。超时自动蓄能。
@@ -67,5 +89,5 @@
 - [src/room.js](src/room.js) 管理房间、选招期限、结果与重连。[scripts/play.cjs](scripts/play.cjs) 默认只监听本机 8736 端口，加上 `--lan` 时使用 8737 端口，同时监听本机与一个局域网地址。二维码采用本地打包的 [uqr 0.1.3](scripts/vendor/uqr.LICENSE)。
 - 用 `node scripts/build.cjs` 重新生成独立的单人版。美术详见[螳螂战士](docs/mantis.md)和[蜂王、熊战士与场地](docs/heroes.md)。
 - 用 `node scripts/balance.cjs --games=10000 --mode=all` 运行双端胜率、五类策略和混合策略评估；加 `--json` 可输出结构化结果。
-- 构建微信工程后，用 `node --test tests/balance.test.js tests/duel.test.js tests/heroes.test.js tests/replay.test.js tests/rooms.test.js tests/cloud.test.js` 运行胜率评估器、规则、回放、房间和模拟云端测试。
-- 具备 Playwright 和 Chrome 时，运行 `node tests/friends.cjs` 检查双窗口对战，`node tests/browser.cjs "dumb clap.html"` 检查离线版，`node tests/wechat.cjs` 检查微信入口的浏览器模拟环境。模拟测试不覆盖真实微信客户端与云服务。
+- 构建微信工程后，用 `node --test tests/balance.test.js tests/duel.test.js tests/heroes.test.js tests/replay.test.js tests/rooms.test.js tests/cloud.test.js tests/supabase.test.js` 运行胜率评估器、规则、回放、房间和模拟云端测试。
+- 具备 Playwright 和 Chrome 时，运行 `node tests/friends.cjs` 检查双窗口对战，`node tests/online.cjs` 检查 Supabase 静态客户端，`node tests/browser.cjs "dumb clap.html"` 检查离线版，`node tests/wechat.cjs` 检查微信入口的浏览器模拟环境。模拟测试不覆盖真实微信客户端与云服务。
