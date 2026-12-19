@@ -19,24 +19,24 @@
 
 ## 免费云端好友房
 
-静态网页通过 Supabase Edge Function 复用 [src/room.js](src/room.js) 的房间规则。函数使用服务角色读写私有数据表，浏览器只持有项目公开的匿名密钥；双方身份标识经过哈希处理，未亮招前不会返回对方选择。免费 Supabase 项目即可承载两人对战。
+静态网页通过 Supabase Edge Function 复用 [src/room.js](src/room.js) 的房间规则。当前六英雄网页版使用 `friend-room-v2` 和独立的 `dumb_clap_rooms_v2` 数据表，旧 `friend-room` 保留用于旧版房间。函数使用服务角色读写私有数据表，浏览器只持有项目公开的匿名密钥；双方身份标识经过哈希处理，未亮招前不会返回对方选择。免费 Supabase 项目即可承载两人对战。
 
-1. 在 Supabase 创建免费项目，在 SQL Editor 执行 [supabase/schema.sql](supabase/schema.sql)，创建房间表并禁止匿名客户端直接读写。
-2. 安装并登录 Supabase CLI，部署已打包的函数：
-
-   ```bash
-   npx supabase functions deploy friend-room --project-ref <项目参考 ID>
-   ```
-
-3. 在 Supabase「Project Settings → API」取得 Project URL 和公开的 anon / publishable key，填入 [src/online-config.js](src/online-config.js)。服务角色密钥只由函数环境自动使用，不要写入此文件。
-4. 将 `index.html`、`src`、`assets` 按原目录结构发布到静态托管。网页检测到有效配置后会自动启用云端好友房，房号和邀请链接在不同网络间通用。
-5. 修改函数源文件 [supabase/friend-room.js](supabase/friend-room.js) 后，重新生成部署入口：
+1. 在 Supabase 创建免费项目，在 SQL Editor 执行 [supabase/schema-v2.sql](supabase/schema-v2.sql)，创建 v2 房间表并禁止匿名客户端直接读写。
+2. 安装并登录 Supabase CLI，部署已打包的 v2 函数：
 
    ```bash
-   npx esbuild supabase/friend-room.js --bundle --format=esm --platform=neutral --target=es2022 --external:npm:@supabase/supabase-js@2 --outfile=supabase/functions/friend-room/index.js
+   npx supabase functions deploy friend-room-v2 --project-ref <项目参考 ID>
    ```
 
-使用 `node --test tests/supabase.test.js` 验证云端房间规则。具备 Playwright 和 Chrome 时，用 `node tests/online.cjs` 验证静态客户端和模拟 Supabase 的双窗口对战。
+3. 在 Supabase「Project Settings → API」取得 Project URL 和公开的 anon / publishable key，连同 `friend-room-v2` 一起填入 [web/src/online-config.js](web/src/online-config.js)。服务角色密钥只由函数环境自动使用，不要写入此文件。
+4. 将 `web/index.html`、`web/src`、`web/assets` 和根目录 `assets` 按目录结构发布到静态托管。网页检测到有效配置后会自动启用云端好友房，房号和邀请链接在不同网络间通用。
+5. 修改函数源文件 [supabase/friend-room-v2.js](supabase/friend-room-v2.js) 后，重新生成部署入口：
+
+   ```bash
+   npx esbuild supabase/friend-room-v2.js --bundle --format=esm --platform=neutral --target=es2022 --external:npm:@supabase/supabase-js@2 --outfile=supabase/functions/friend-room-v2/index.js
+   ```
+
+使用 `node --test web/tests/*.test.cjs` 验证六英雄规则与云端房间。具备 Playwright 和 Chrome 时，用 `node web/tests/online.cjs` 验证静态客户端和模拟 Supabase 的双窗口对战。
 
 - 双方各自选人并准备，倒数 3 秒后开始。好友房第一、二拍各 1.5 秒，可以改选。
 - 如果两人都已选招，第二拍结束就亮招。否则锁定已选招式，最多再等 3 秒，另一方补选后立刻亮招。超时自动蓄能。

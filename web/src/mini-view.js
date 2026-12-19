@@ -478,8 +478,8 @@ function createView(host,s,arena,images,Duel) {
         c.drawImage(s.qr,cx-size/2,y+164,size,size);
         text('同一 Wi-Fi 下，用手机浏览器扫码加入',cx,y+422,21,light);
       } else {
-        text(host.local?'本机试玩':'正在准备邀请链接',cx,y+235,31,blue);
-        lines(host.local?'可点「打开对手窗口」体验两方视角。要和同一 Wi-Fi 下的好友玩，请双击「同网好友试玩.cmd」。':'请把链接发给同一网络下的好友。',cx-204,y+300,21,408,1.6);
+        text(host.local?'本机试玩':'邀请链接已准备好',cx,y+235,31,blue);
+        lines(host.local?'可点「打开对手窗口」体验两方视角。要和同一 Wi-Fi 下的好友玩，请双击「同网好友试玩.cmd」。':'把房间号或邀请链接发给好友，对方打开后即可加入。',cx-204,y+300,21,408,1.6);
       }
       button('copy','复制邀请链接',cx,y+458,386,66,true,'share');
     }else if(s.overlay==='offline'){

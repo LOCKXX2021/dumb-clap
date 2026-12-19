@@ -128,7 +128,7 @@ function startMini(host,Duel,Arena,AudioKit,createView,Replay) {
       syncView(room);
     } catch {
       if(old!==session)return;
-      if(joining) {seat=null;tip(host.cloud?'微信云端连接失败，请稍后重试':'房间连接失败，请确认试玩服务正在运行',2700);}
+      if(joining) {seat=null;tip(host.cloud?'云端连接失败，请稍后重试':'房间连接失败，请确认试玩服务正在运行',2700);}
       else if(id>=applied){s.network=true;pendingMove=null;}
     } finally {
       if(old===session){

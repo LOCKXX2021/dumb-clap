@@ -48,42 +48,45 @@
 
 ## 4. 初始化 Supabase
 
+当前六英雄版本使用 `friend-room-v2` 和独立的 `dumb_clap_rooms_v2` 数据表，旧 `friend-room` 继续保留，避免影响旧版房间。
+
 ### 4.1 创建数据表
 
-在 Supabase SQL Editor 执行 `supabase/schema.sql`。脚本会：
+在 Supabase SQL Editor 执行 `supabase/schema-v2.sql`。脚本会：
 
-- 创建 `dumb_clap_rooms` 表。
+- 创建 `dumb_clap_rooms_v2` 表。
 - 为过期时间创建索引。
 - 启用行级安全（RLS）。
 - 撤销 `anon` 和 `authenticated` 的直接表访问权限。
 
 ### 4.2 打包函数
 
-修改 `supabase/friend-room.js` 或共享规则后，重新生成部署文件：
+修改 `supabase/friend-room-v2.js` 或共享规则后，重新生成部署文件：
 
 ```bash
-npx esbuild supabase/friend-room.js \
+npx esbuild supabase/friend-room-v2.js \
   --bundle --format=esm --platform=neutral --target=es2022 \
   --external:npm:@supabase/supabase-js@2 \
-  --outfile=supabase/functions/friend-room/index.js
+  --outfile=supabase/functions/friend-room-v2/index.js
 ```
 
 ### 4.3 部署函数
 
 ```bash
-npx supabase functions deploy friend-room --project-ref <项目参考ID>
+npx supabase functions deploy friend-room-v2 --project-ref <项目参考ID>
 ```
 
-也可以将打包后的 `index.js` 粘贴到 Supabase 控制台的函数编辑器中，函数名填写 `friend-room` 后部署。
+也可以将打包后的 `index.js` 粘贴到 Supabase 控制台的函数编辑器中，函数名填写 `friend-room-v2` 后部署。
 
 ### 4.4 配置网页
 
-在 `src/online-config.js` 填入：
+在 `web/src/online-config.js` 填入：
 
 ```js
 window.CLAP_SUPABASE={
   url:'https://<项目参考ID>.supabase.co',
-  anonKey:'<publishable key>'
+  anonKey:'<publishable key>',
+  functionName:'friend-room-v2'
 };
 ```
 
@@ -123,6 +126,13 @@ node tests/online.cjs
 node tests/browser.cjs "dumb clap.html"
 ```
 
+六英雄版本及其云端房间运行：
+
+```bash
+node --test web/tests/*.test.cjs
+node web/tests/online.cjs
+```
+
 真实云端验收应覆盖：
 
 1. 创建一个房间并取得六位房号。
@@ -136,7 +146,7 @@ node tests/browser.cjs "dumb clap.html"
 
 ### 6.1 准备发布目录
 
-只包含运行游戏所需文件，不要上传 `.git`、测试、构建工具或云函数源码：
+只包含运行游戏所需文件，不要上传 `.git`、测试、构建工具或云函数源码。六英雄版本使用 `web/index.html`、`web/src`、`web/assets` 以及根目录 `assets`：
 
 ```text
 web-dist/
@@ -179,13 +189,13 @@ npx @aweray/hsk-cli file-hosting update web-dist \
 
 ### 7.2 更新云函数
 
-修改 `duel.js`、`room.js`、`cloud-room.js` 或 `friend-room.js` 后：
+修改 `web/src/duel.js`、`web/src/room.js`、`web/src/cloud-room.js` 或 `supabase/friend-room-v2.js` 后：
 
 1. 重新运行 esbuild。
-2. 重新部署 `friend-room`。
+2. 重新部署 `friend-room-v2`。
 3. 同步更新静态网页，避免客户端与函数规则不一致。
 
-修改 `schema.sql` 时，还需要在 Supabase SQL Editor 执行相应的数据表变更。
+修改 `supabase/schema-v2.sql` 时，还需要在 Supabase SQL Editor 执行相应的数据表变更。
 
 ## 8. 合并 PR 后的建议流程
 

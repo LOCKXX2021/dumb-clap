@@ -2,8 +2,10 @@
 (() => {
   const canvas=document.querySelector('canvas'), main=document.querySelector('main');
   const status=document.querySelector('#status');
-  const local=location.hostname==='127.0.0.1' || location.hostname==='localhost';
-  const access=main.dataset.rooms==='local';
+  const localAccess=main.dataset.rooms==='local';
+  const cloud=window.CLAP_SUPABASE||{};
+  const remote=/^https:\/\//.test(cloud.url||'') && (cloud.anonKey||'').length>20;
+  const access=localAccess||remote;
   const incoming=access?new URLSearchParams(location.search).get('room'):null;
   const load=src=>new Promise((resolve,reject)=>{
     const img=new Image();
@@ -20,12 +22,12 @@
   };
   let last='', game;
   const host={
-    canvas, local, incoming, offline:!access, desktop:true, requestFrame:fn=>requestAnimationFrame(fn),
+    canvas, local:localAccess, cloud:remote&&!localAccess, incoming, offline:!access, desktop:true, requestFrame:fn=>requestAnimationFrame(fn),
     motion:matchMedia('(prefers-reduced-motion: reduce)').matches?'reduced':'full',
     fullscreen:document.fullscreenEnabled?()=>(
       document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
     ).catch(()=>{}):null,
-    clock:()=>Date.now(), hidden:()=>document.hidden, image:k=>load(window.clapArt?.[k]||(/^(hole|donkey|medic)(?:-|$)/.test(k)?'assets/'+k+'.webp':'../assets/'+k+'.png')),
+    clock:()=>Date.now(), hidden:()=>document.hidden, image:k=>load(window.clapArt?.[k]||(/^(hole|donkey|medic)(?:-|$)/.test(k)?'assets/'+k+'.webp':'assets/'+k+'.png')),
     newId:()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join(''),
     save:(key,value)=>{
       if(key!=='prefs'&&!access)return null;
@@ -38,7 +40,7 @@
     },
     size:()=>({width:innerWidth,height:innerHeight,ratio:devicePixelRatio}),
     makeAudio:()=>new AudioContext({latencyHint:'interactive'}),
-    qr:code=>load('/qr?room='+code),
+    qr:code=>localAccess?load('/qr?room='+code):Promise.reject(Error('当前版本使用邀请链接')),
     copy:async text=>{
       try {await navigator.clipboard.writeText(text);}
       catch {
@@ -57,12 +59,16 @@
     async send(data){
       if(!access)return {error:'请双击「开始试玩.cmd」开启好友房'};
       const controller=new AbortController();
-      const timer=setTimeout(()=>controller.abort(),2700);
+      const timer=setTimeout(()=>controller.abort(),remote&&!localAccess?8000:2700);
       try{
-        const r=await fetch('/api',{method:'POST',signal:controller.signal,
-          headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+        const headers={'Content-Type':'application/json'};
+        if(remote&&!localAccess)Object.assign(headers,{apikey:cloud.anonKey,Authorization:'Bearer '+cloud.anonKey});
+        const endpoint=localAccess?'/api':cloud.url.replace(/\/$/,'')+'/functions/v1/'+(cloud.functionName||'friend-room');
+        const r=await fetch(endpoint,{method:'POST',signal:controller.signal,headers,body:JSON.stringify(data)});
         if(!r.ok) throw Error('无法连接房间');
-        return await r.json();
+        const output=await r.json();
+        if(remote&&!localAccess&&output.code)output.invite=location.origin+location.pathname;
+        return output;
       } finally {clearTimeout(timer);}
     },
     surface(state,buttons,w,h,message,replay) {
